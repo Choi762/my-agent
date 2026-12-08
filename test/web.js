@@ -45,12 +45,19 @@ async function ask(p, text) { const n = await p.$$eval(".msg.bot", (x) => x.leng
   await p.evaluate(() => { window.__ddgBlock = true; });
   await ask(p, "내일 날씨는?");
   const r2 = await p.evaluate(() => window.__webRes);
-  check(r2.error && r2.error.includes("Tavily"), "blocked DDG tells to add Tavily key: " + r2.error);
+  check(r2.error && r2.error.includes("Tavily") && r2.error.includes("설정"), "blocked DDG tells to add Tavily key: " + r2.error);
   await p.evaluate(() => { window.__ddgBlock = false; });
+  // html 판만 막히면 lite 판으로
+  await p.evaluate(() => { window.__ddgHtmlBlock = true; });
+  await ask(p, "모레 날씨는?");
+  const r2b = await p.evaluate(() => window.__webRes);
+  check(r2b.engine === "duckduckgo" && r2b.results[0] && r2b.results[0].url === "https://lite.example.kr/w" && r2b.results[0].snippet === "라이트 요약", "falls back to DDG lite: " + JSON.stringify(r2b.results || r2b.error));
+  check(/request = "POST"/.test(await p.evaluate(() => window.__liteCfg)), "lite uses POST form");
+  await p.evaluate(() => { window.__ddgHtmlBlock = false; });
 
   // 3) 설정에서 Tavily 키 저장 → Tavily 검색
   await p.click("#tabs >> text=설정");
-  await p.waitForSelector("text=웹 검색");
+  await p.waitForSelector("#setScroll h3:text-is('웹 검색')");
   check((await p.textContent("#setScroll")).includes("DuckDuckGo (키 없음"), "settings shows keyless engine");
   await p.fill("#setScroll input[type=password]", "tvly-good");
   await p.click("#setScroll button:text-is('저장') >> nth=0");

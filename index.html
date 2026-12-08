@@ -207,6 +207,9 @@ html.bar .inrow{box-shadow:0 3px 12px rgba(0,0,0,.45);border-color:#5a4a40}
 html.bar #attach{background:var(--bg);border-radius:9px;padding:5px 8px;border:1px solid var(--line)}
 html.bar #petLayer{display:block;inset:auto;left:0;bottom:0;width:72px;height:78px}
 html.bar #petCv{left:0!important;top:0!important}
+html.bar.barL #petLayer{left:auto;right:0}
+html.bar.barL #chatScroll{margin:0 78px 6px 0}
+html.bar.barL #composer{margin-left:0;margin-right:78px}
 #toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#47443e;color:var(--text);
   padding:7px 14px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:9}
 #toast.on{opacity:1}
@@ -281,7 +284,7 @@ const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC:
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v6";
+const APP_VER = "v7";
 const YT_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/yt-analytics.readonly",
@@ -864,7 +867,9 @@ const Pet = {
     const m = this.minSize();
     const w = Math.max(this.talkUntil ? PET.BW : PET.W, m.w), h = Math.max(this.talkUntil ? this.talkH || PET.BH : PET.H, m.h);
     const wx = Math.min(Math.max(this.x - (w - PET.W) / 2, this.area.x), this.area.x + this.area.width - w);
-    return { x: Math.round(wx), y: Math.round(this.y + PET.H - h), width: w, height: h };
+    // 최소 높이 때문에 창이 캐릭터보다 크면, 위로 끌 때 창이 화면 위로 못 나가니 창은 화면 안에 두고 캐릭터만 창 안에서 올라가게
+    const wy = Math.max(this.y + PET.H - h, this.area.y);
+    return { x: Math.round(wx), y: Math.round(wy), width: w, height: h };
   },
   // 창이 요청보다 크게 잡히면(최소 크기) 그 값을 기억해서 바닥 기준으로 다시 맞춘다
   async learn(req) {
@@ -917,6 +922,7 @@ const Pet = {
     cv.addEventListener("pointerleave", () => { this.hover = false; });
     cv.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
+      if (S.mode === "bar") { e.preventDefault(); Dbg.log("pet down in bar"); this.drag = null; this.click(); return; }
       try { cv.setPointerCapture(e.pointerId); } catch {}
       const r = this.lastWin || this.winRect();
       this.drag = { sx: e.screenX, sy: e.screenY, px: this.x, py: this.y, moved: false };
@@ -927,7 +933,7 @@ const Pet = {
       const dx = e.screenX - d.sx, dy = e.screenY - d.sy;
       if (!d.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
       if (!d.moved) { d.moved = true; this.hush(); this.state = "held"; }
-      this.x = d.px + dx; this.y = Math.min(d.py + dy, this.ground);
+      this.x = d.px + dx; this.y = Math.max(Math.min(d.py + dy, this.ground), this.area.y);
       this.t++; this.draw(); this.sync();
     });
     const up = (e) => {
@@ -950,8 +956,9 @@ const Pet = {
       if (S.mode === "panel" || this.drag || S.confirms.size) { setIgnore(false); return; }
       busy = true;
       try {
-        const p = await S.desktop.screen.getCursorScreenPoint();
-        const w = this.lastWin; if (!w) return;
+        // 창이 실제로 놓인 자리로 계산한다 (Windows가 화면 밖·최소 크기 때문에 창을 옮기면 요청한 값과 달라짐)
+        const [p, real] = await Promise.all([S.desktop.screen.getCursorScreenPoint(), S.desktop.window.getBounds().catch(() => null)]);
+        const w = real || this.lastWin; if (!w) return;
         const lx = p.x - w.x, ly = p.y - w.y;
         if (lx < 0 || ly < 0 || lx >= w.width || ly >= w.height) { setIgnore(true); return; }
         const el = document.elementFromPoint(lx, ly);
@@ -1038,7 +1045,11 @@ const Pet = {
       Dbg.log("toBar start", S.mode, JSON.stringify(this.lastWin));
       this.hush();
       const a = this.area;
-      this.x = Math.min(Math.max(this.x, a.x), a.x + a.width - PET.BARW); this.y = this.ground;
+      // 캐릭터는 제자리. 오른쪽에 자리가 있으면 바를 오른쪽에, 없으면 왼쪽에
+      this.x = Math.min(Math.max(this.x, a.x), a.x + a.width - PET.W); this.y = this.ground;
+      const W = Math.max(PET.BARW, this.minSize().w);
+      this.barLeft = this.x + W > a.x + a.width && this.x + PET.W - W >= a.x;
+      document.documentElement.classList.toggle("barL", this.barLeft);
       // 걷던 중 보낸 창 이동이 끝날 때까지 기다린 뒤 크기를 바꾼다 (늦게 도착한 이동이 창을 다시 줄이지 않게)
       for (let i = 0; i < 20 && this.moving; i++) await sleep(25);
       this.queued = null;
@@ -1078,7 +1089,8 @@ const Pet = {
     sc.style.height = has ? want + "px" : "";
     const m = this.minSize();
     const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0)), W = Math.max(PET.BARW, m.w);
-    const r = { x: Math.round(this.x), y: Math.round(this.ground + PET.H - H), width: W, height: H };
+    const bx = this.barLeft ? this.x + PET.W - W : this.x;
+    const r = { x: Math.round(bx), y: Math.round(this.ground + PET.H - H), width: W, height: H };
     if (this.lastWin && this.lastWin.y === r.y && this.lastWin.height === r.height && this.lastWin.x === r.x && this.lastWin.width === r.width) return;
     this.lastWin = r;
     return S.desktop.window.setBounds(r).then(repaint, (e) => Dbg.log("bar setBounds error", errMsg(e)));
@@ -1715,20 +1727,40 @@ const Web = {
       Dbg.log("web search tavily", results.length);
       return { engine: "tavily", query, results };
     }
-    const url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query) + "&kl=kr-kr";
-    const r = await http("GET", url, { ua: BROWSER_UA, follow: true, maxTime: 25, headers: { "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8" } });
-    const results = r.status === 200 ? Web.parseDdg(r.text) : [];
-    Dbg.log("web search ddg", r.status, results.length);
-    if (!results.length) {
-      if (r.status !== 200 || /anomaly|captcha|challenge/i.test(r.text || "")) throw new Error("키 없는 검색(DuckDuckGo)이 지금 막혔어요. 설정에서 Tavily 무료 키를 넣으면 안정적으로 검색돼요");
-      return { engine: "duckduckgo", query, results: [], note: "검색 결과가 없어요" };
+    // html 판이 막히면 lite 판으로 한 번 더
+    const hdr = { "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8", Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8" };
+    const tries = [
+      () => http("GET", "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query) + "&kl=kr-kr", { ua: BROWSER_UA, follow: true, maxTime: 25, headers: hdr }),
+      () => http("POST", "https://lite.duckduckgo.com/lite/", { ua: BROWSER_UA, follow: true, maxTime: 25, headers: hdr, form: { q: query, kl: "kr-kr" } }),
+    ];
+    let blocked = false;
+    for (const go of tries) {
+      let r;
+      try { r = await go(); } catch (e) { Dbg.log("web search ddg error", errMsg(e)); blocked = true; continue; }
+      const results = r.status === 200 ? Web.parseDdg(r.text) : [];
+      Dbg.log("web search ddg", r.status, results.length, results.length ? "" : clip(String(r.text || "").replace(/\s+/g, " "), 120));
+      if (results.length) return { engine: "duckduckgo", query, results };
+      if (r.status !== 200 || /anomaly|captcha|bots use DuckDuckGo/i.test(r.text || "")) blocked = true;
+      else if (/no-results|No results|결과가 없/i.test(r.text || "")) return { engine: "duckduckgo", query, results: [], note: "검색 결과가 없어요" };
+      else blocked = true;
     }
-    return { engine: "duckduckgo", query, results };
+    throw new Error("키 없는 검색(DuckDuckGo)이 지금 막혔어요. 설정 → 웹 검색에 Tavily 무료 키를 넣으면 안정적으로 검색돼요");
   },
   parseDdg(html) {
     const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
     const out = [];
-    for (const r of doc.querySelectorAll(".result")) {
+    const blocks = doc.querySelectorAll(".result").length ? [...doc.querySelectorAll(".result")] : [...doc.querySelectorAll("a.result-link")].map((a) => ({ lite: a }));
+    for (const r of blocks) {
+      if (r.lite) { // lite 판: 표 한 줄에 링크, 다음 줄들에 요약
+        const a = r.lite; let href = a.getAttribute("href") || "";
+        try { const u = new URL(href, "https://duckduckgo.com"); href = u.searchParams.get("uddg") || u.href; } catch { continue; }
+        if (!isHttpUrl(href) || /duckduckgo\.com\/(y\.js|l\/)/.test(href)) continue;
+        const tr = a.closest("tr"); let sn = "";
+        for (let n = tr && tr.nextElementSibling, i = 0; n && i < 3; n = n.nextElementSibling, i++) { const td = n.querySelector(".result-snippet"); if (td) { sn = td.textContent; break; } if (n.querySelector("a.result-link")) break; }
+        out.push({ title: clip(a.textContent.trim(), 200), url: href, snippet: clip(sn.replace(/\s+/g, " ").trim(), 500) });
+        if (out.length >= 5) break;
+        continue;
+      }
       if (r.classList.contains("result--ad") || r.querySelector(".badge--ad")) continue;
       const a = r.querySelector("a.result__a, .result__title a"); if (!a) continue;
       let href = a.getAttribute("href") || "";

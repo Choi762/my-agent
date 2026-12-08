@@ -151,8 +151,13 @@
     }
     if (url.includes("html.duckduckgo.com")) {
       window.__ddgCfg = cfg;
-      if (window.__ddgBlock) return "<html><body>Unfortunately, bots use DuckDuckGo too. anomaly</body></html>\n__STATUS__202\ttext/html\t" + url;
+      if (window.__ddgBlock || window.__ddgHtmlBlock) return "<html><body>Unfortunately, bots use DuckDuckGo too. anomaly</body></html>\n__STATUS__202\ttext/html\t" + url;
       return DDG_HTML + "\n__STATUS__200\ttext/html\t" + url;
+    }
+    if (url.includes("lite.duckduckgo.com")) {
+      window.__liteCfg = cfg;
+      if (window.__ddgBlock) return "<html><body>anomaly</body></html>\n__STATUS__202\ttext/html\t" + url;
+      return '<html><body><table><tr><td>1.</td><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Flite.example.kr%2Fw&amp;rut=1" class="result-link">라이트 결과</a></td></tr><tr><td></td><td class="result-snippet">라이트 요약</td></tr></table></body></html>\n__STATUS__200\ttext/html\t' + url;
     }
     const pg = window.__pages[url];
     if (out && pg) {
@@ -201,7 +206,7 @@
       setOptions: async (o) => { L("setOptions", o); frame = false; return { applied: "now", reloading: false, options: o }; },
       place: async (p) => { L("place", p); bounds = { ...bounds, width: p.width || bounds.width, height: p.height || bounds.height }; return { width: bounds.width, height: bounds.height }; },
       show: async () => L("show"), hide: async () => L("hide"),
-      getBounds: async () => ({ ...bounds }), setIgnoreMouseEvents: async (v) => { window.__ignore = v; }, setBounds: async (b) => { const d = window.__sbDelay ? (b.width === 72 ? window.__sbDelay : 5) : 0; if (d) await new Promise((r) => setTimeout(r, d)); bounds = { ...bounds, ...b }; if (window.__minH && bounds.height < window.__minH) bounds.height = window.__minH; if (window.__minW && bounds.width < window.__minW) bounds.width = window.__minW; window.__setBoundsN = (window.__setBoundsN || 0) + 1; },
+      getBounds: async () => ({ ...bounds }), setIgnoreMouseEvents: async (v) => { window.__ignore = v; }, setBounds: async (b) => { const d = window.__sbDelay ? (b.width === 72 ? window.__sbDelay : 5) : 0; if (d) await new Promise((r) => setTimeout(r, d)); bounds = { ...bounds, ...b }; if (window.__minH && bounds.height < window.__minH) bounds.height = window.__minH; if (window.__minW && bounds.width < window.__minW) bounds.width = window.__minW; if (window.__clampTop) { bounds.y = Math.max(0, Math.min(bounds.y, 1080 - bounds.height)); bounds.x = Math.max(0, Math.min(bounds.x, 1920 - bounds.width)); } window.__setBoundsN = (window.__setBoundsN || 0) + 1; },
     },
     Menu: { popup: async (items) => { window.__menu = items; L("menu", items.map((i) => i.label).join(",")); }, setApplicationMenu: async () => {} },
     app: { dock: { setIcon: async (u) => { L("setIcon", u.length); window.__icon = u; return { written: true }; } } },
