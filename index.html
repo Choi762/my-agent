@@ -27,9 +27,9 @@ a{color:var(--accent2)}
   border-bottom:1px solid var(--line);user-select:none;app-region:drag;-webkit-app-region:drag}
 #bar button,#bar nav{app-region:no-drag;-webkit-app-region:no-drag}
 #avatar{width:28px;height:28px;image-rendering:pixelated}
-#bar .name{font-weight:600;letter-spacing:.2px}
+#bar .name{font-weight:600;letter-spacing:.2px;white-space:nowrap}
 #tabs{display:flex;gap:2px;margin-left:8px;background:var(--panel);border-radius:9px;padding:3px}
-#tabs button{border:0;background:transparent;padding:3px 11px;border-radius:7px;color:var(--muted);font-size:13px}
+#tabs button{border:0;background:transparent;padding:3px 9px;border-radius:7px;color:var(--muted);font-size:13px;white-space:nowrap}
 #tabs button.on{background:var(--panel2);color:var(--text)}
 #bar .sp{flex:1}
 .ib{border:0;background:transparent;width:32px;height:30px;border-radius:7px;color:var(--muted);display:grid;place-items:center}
@@ -125,6 +125,18 @@ input[type=datetime-local]{background:#1f1e1c;color:var(--text);border:1px solid
 .todo.done .tx{text-decoration:line-through;color:var(--muted)}
 .todo input{accent-color:var(--accent)}
 .todo .x{border:0;background:transparent;color:var(--muted);padding:0 4px}
+.ses-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ses{border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.ses-top{display:flex;align-items:center;gap:7px;font-size:13px}
+.ses-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.ses.s-run .ses-dot{background:var(--accent);animation:sesPulse 1.2s ease-in-out infinite}
+.ses.s-ok .ses-dot{background:var(--ok)} .ses.s-wait .ses-dot{background:var(--warn)} .ses.s-bad .ses-dot{background:var(--bad)}
+.ses-st{font-size:12px;color:var(--muted)}
+.ses.s-run .ses-st{color:var(--accent2)} .ses.s-wait .ses-st{color:var(--warn)} .ses.s-ok .ses-st{color:var(--ok)} .ses.s-bad .ses-st{color:var(--bad)}
+.ses-title{font-size:13px;word-break:break-word}
+.ses-last{word-break:break-word}
+.ses-acts{display:flex;gap:6px;margin-top:2px}
+@keyframes sesPulse{50%{opacity:.35}}
 .todo .x:hover{color:var(--bad)}
 #quick{display:flex;gap:6px;margin-bottom:7px;flex-wrap:wrap}
 #quick button{border:1px solid var(--line);background:transparent;border-radius:14px;padding:1px 10px;font-size:12px;color:var(--muted)}
@@ -252,6 +264,7 @@ html.bar.barL #toast{left:calc(50% - var(--fanpad,0px) / 2)}
       <button data-v="chat" class="on">대화</button>
       <button data-v="yt">유튜브</button>
       <button data-v="todo">할 일</button>
+      <button data-v="ses">세션</button>
       <button data-v="set">설정</button>
     </nav>
     <span class="sp"></span>
@@ -286,6 +299,7 @@ html.bar.barL #toast{left:calc(50% - var(--fanpad,0px) / 2)}
     </section>
     <section class="view" id="v-yt"><div class="scroll" id="ytScroll"></div></section>
     <section class="view" id="v-todo"><div class="scroll" id="todoScroll"></div></section>
+    <section class="view" id="v-ses"><div class="scroll" id="sesScroll"></div></section>
     <section class="view" id="v-set"><div class="scroll set" id="setScroll"></div></section>
   </main>
 </div>
@@ -306,7 +320,7 @@ const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC:
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v11";
+const APP_VER = "v12";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -330,6 +344,10 @@ const DEFAULT_SETTINGS = {
   petTalk: true,             // 가끔 말풍선
   tavilyKey: "",             // 웹 검색 (없으면 DuckDuckGo)
   notifyWindows: true,       // 알림 시각에 Windows 알림도 보내기
+  sesWatch: true,            // 이 PC의 다른 Claude Code 세션 지켜보기
+  sesNotify: true,           // 끝남·허락 기다림·오류를 말풍선(+Windows 알림)으로
+  sesLongOnly: true,         // 1분 넘게 걸린 작업만 '끝났어요' 알림
+  sesRoots: "",              // 기록 폴더 더 보기 (줄마다 하나)
 };
 
 const S = {
@@ -1221,6 +1239,7 @@ const Pet = {
       { label: "화면 보고 묻기", click: () => screenQuestion() },
       { label: "복사한 글로 묻기", click: () => clipAsk() },
       { label: "할 일", click: () => openUI("todo") },
+      { label: "다른 세션 상황", click: () => openUI("ses") },
       { label: "유튜브 현황", click: () => openUI("yt") },
       { label: "대화 기록", click: () => openUI("chat") },
       { label: "새 대화 시작", click: () => { newChat(); } },
@@ -1253,7 +1272,7 @@ const Pet = {
     const wasSticky = this.sticky;
     this.talkUntil = 0; this.sticky = false; document.documentElement.classList.remove("talk");
     this.sync(true);
-    if (wasSticky && Remind.cur) { const c = Remind.cur; Remind.cur = null; if (reason !== "timeout") Remind.q.unshift(c); setTimeout(() => Remind.next(), 300); }
+    if (wasSticky && Remind.cur) { const c = Remind.cur; Remind.cur = null; if (reason !== "timeout" && !c.custom) Remind.q.unshift(c); setTimeout(() => Remind.next(), 300); }
   },
   greeting() {
     const h = new Date().getHours();
@@ -1266,6 +1285,7 @@ const Pet = {
   chatter() {
     const h = new Date().getHours(), today = dayKey(new Date());
     const ts = Todo.summary();
+    const sc = Ses.chatter(); if (sc && Math.random() < 0.5) return sc;
     if (ts.next && Math.random() < 0.5) return `다음 할 일은 ${fmtTime(new Date(Todo.dueMs(ts.next)))} '${clip(ts.next.text, 30)}'이에요.`;
     const cards = YT.cards();
     if (cards.length) {
@@ -1650,6 +1670,12 @@ function toolDefs() {
       Todo.remove(it); return "지웠어요: " + v.text;
     }),
   });
+  if (S.fsOk && S.win32) T.push({
+    name: "claude_sessions",
+    description: "이 PC에서 돌아가는 다른 Claude Code 세션들(터미널, 데스크톱 앱 Code 탭, 원격 제어)의 진행 상황을 본다: 폴더, 제목, 상태(작업 중/끝남/허락 기다림/오류), 할 일 진행, 마지막 요청과 마지막 답. session에 폴더 이름이나 제목 일부를 주면 그 세션의 최근 대화 흐름까지 자세히. 사용자가 '다른 세션', '작업 어디까지 했어', 'Claude Code 뭐 해' 같이 물으면 쓴다. 기록은 읽기만 하고, 다른 세션에 지시를 보낼 수는 없다.",
+    inputSchema: obj({ session: { type: "string", description: "폴더 이름이나 제목 일부 (없으면 전체 목록)" } }),
+    execute: wrapTool((i) => i.session ? "세션 보기: " + clip(i.session, 30) : "다른 세션 확인", async ({ session }) => { await Ses.scan(false); return Ses.forClaude(session); }),
+  });
   T.push({
     name: "youtube_status",
     description: "사용자의 유튜브 채널들의 현재 상태(오늘 업로드 목표 진행, 예약된 영상, 제작 중인 영상, 경고, 통계)를 가져온다.",
@@ -1762,6 +1788,7 @@ function preamble() {
     "",
     "# 남은 할 일 (todos.json)",
     Todo.forPrompt(),
+    ...(S.fsOk && S.win32 && S.settings.sesWatch ? ["", "# 이 PC의 다른 Claude Code 세션 (자세한 건 claude_sessions 도구)", Ses.promptLines() || "(최근 움직인 세션 없음)"] : []),
     "",
     "# 기억 (memory.md 내용)",
     mem,
@@ -2747,10 +2774,10 @@ const Remind = {
   next() {
     if (this.cur || !this.q.length) return;
     const r = this.q[0];
-    const acts = r.list
+    const acts = r.custom ? r.custom.acts.map(([t, f]) => [t, () => { this.done(); f(); }]) : r.list
       ? [["할 일 보기", () => { this.done(); openUI("todo"); }], ["닫기", () => this.done()]]
       : [["했어요", () => { Todo.ack(r.it); this.done(); toast("잘했어요"); }], ["10분 뒤", () => { Todo.snoozeFor(r.it, 10); this.done(); }]];
-    const text = r.list ? `놓친 알림 ${r.list.length}개: ` + r.list.slice(0, 3).map((x) => x.text).join(", ") + (r.list.length > 3 ? " 외" : "") : (r.missed ? "놓친 알림: " : "⏰ ") + r.it.text;
+    const text = r.custom ? r.custom.text : r.list ? `놓친 알림 ${r.list.length}개: ` + r.list.slice(0, 3).map((x) => x.text).join(", ") + (r.list.length > 3 ? " 외" : "") : (r.missed ? "놓친 알림: " : "⏰ ") + r.it.text;
     if (S.mode === "pet" && Pet.on) { this.cur = r; this.q.shift(); Pet.say(clip(text, 90), 10 * 60000, acts); return; }
     if (S.mode === "panel" || !S.transparent) {
       this.cur = r; this.q.shift();
@@ -2817,6 +2844,487 @@ async function clipAsk() {
     const input = $("#input"); input.placeholder = S.pendingClip.image ? "그림에 대해 물어보기" : "복사한 글로 할 일 (예: 이 메일에 답장 써 줘)";
     setTimeout(() => input.focus(), 80);
   } finally { clipping = false; }
+}
+
+/* ---------------- 다른 Claude Code 세션 지켜보기 ---------------- */
+// 이 PC의 Claude Code(터미널·데스크톱 앱 Code 탭·원격 제어)가 남기는 파일을 읽기만 해서 상태를 알려 준다.
+//  - ~/.claude/sessions/<pid>.json : 지금 실행 중인 세션 (status busy/idle, name, cwd)
+//  - %LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\**\local_*.json : 데스크톱 앱 세션 목록 (제목, 보관 여부)
+//  - ~/.claude/projects/<폴더>/<sessionId>.jsonl : 대화 기록 (최대 수십 MB → 끝부분만, 이후엔 덧붙은 부분만)
+const SES = { POLL: 20000, FAST: 7000, HOURS: 48, MAX: 20, DONE_KEEP_H: 3, WAIT_IDLE: 60, STALE_MIN: 15, KEEP_ENTRIES: 400 };
+const SES_ASK_TOOLS = /^(AskUserQuestion|AskFollowupQuestion)$/;
+const SES_PLAN_TOOLS = /^(ExitPlanMode)$/;
+const SES_STATE = {
+  working: ["작업 중", "run"], needs: ["확인 필요", "wait"], waiting: ["멈춤 (허락 기다림?)", "wait"], ask: ["답 기다림", "wait"], plan: ["계획 확인 기다림", "wait"],
+  done: ["끝남", "ok"], stopped: ["중단됨", "idle"], error: ["오류", "bad"], idle: ["쉬는 중", "idle"], stale: ["응답 없음", "idle"], closed: ["닫힘", "idle"],
+};
+function sesRoots() {
+  const extra = String(S.settings.sesRoots || "").split(/\r?\n|;/).map((x) => x.trim()).filter(Boolean);
+  return ["~/.claude/projects", ...extra];
+}
+// 1단계: 목록. 실행 중 세션(~/.claude/sessions/<pid>.json, 작음이라 내용까지), 데스크톱 앱 세션 json·jsonl 기록(경로·크기·시각만)
+const SES_LIST_PS = (roots, hours) => [
+  "$H = [Environment]::GetFolderPath('UserProfile')",
+  "$U8 = New-Object System.Text.UTF8Encoding($false)",
+  "$ep = New-Object DateTime 1970,1,1,0,0,0,([DateTimeKind]::Utc)",
+  `$cut = (Get-Date).ToUniversalTime().AddHours(-${hours})`,
+  "$T = [char]9",
+  "$o = New-Object System.Collections.Generic.List[string]",
+  "function Ms($d) { [long]($d - $ep).TotalMilliseconds }",
+  "function Fx($r) { $p = $r; if ($p.StartsWith('~')) { $p = Join-Path $H $p.Substring(1).TrimStart('/','\\') }; $p.Replace('/', '\\') }",
+  // 실행 중 세션
+  "$sd = Join-Path $H '.claude\\sessions'",
+  "if (Test-Path -LiteralPath $sd) { $o.Add('S' + $T + 'ok')",
+  "  foreach ($f in Get-ChildItem -LiteralPath $sd -Filter *.json -File -Force -ErrorAction SilentlyContinue) {",
+  "    $alive = 0; $id = 0; if ([int]::TryParse($f.BaseName, [ref]$id)) { if (Get-Process -Id $id -ErrorAction SilentlyContinue) { $alive = 1 } }",
+  "    try { $o.Add('L' + $T + $f.BaseName + $T + $alive + $T + (Ms $f.LastWriteTimeUtc) + $T + [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))) } catch {}",
+  "  }",
+  "} else { $o.Add('S' + $T + 'missing') }",
+  // 데스크톱 앱(Code 탭) 세션 목록
+  "$cd = Join-Path $env:LOCALAPPDATA 'Claude-Data'",
+  "if (Test-Path -LiteralPath $cd) {",
+  "  foreach ($d in Get-ChildItem -LiteralPath $cd -Directory -Force -ErrorAction SilentlyContinue) {",
+  "    $cc = Join-Path $d.FullName 'claude-code-sessions'",
+  "    if (-not (Test-Path -LiteralPath $cc)) { continue }",
+  "    foreach ($f in Get-ChildItem -LiteralPath $cc -Recurse -File -Force -ErrorAction SilentlyContinue) {",
+  "      if ($f.Directory.Name -eq 'waiting-input') { $o.Add('W' + $T + $f.Name + $T + (Ms $f.LastWriteTimeUtc)); continue }",
+  "      if ($f.Name -like 'local_*.json' -and $f.LastWriteTimeUtc -gt $cut) { $o.Add('D' + $T + $f.FullName + $T + $f.Length + $T + (Ms $f.LastWriteTimeUtc)) }",
+  "    }",
+  "  }",
+  "}",
+  // jsonl 기록
+  `foreach ($r in @(${roots.map((r) => psStr(r)).join(", ")})) {`,
+  "  $p = Fx $r",
+  "  if (-not (Test-Path -LiteralPath $p)) { $o.Add('R' + $T + $r + $T + 'missing'); continue }",
+  "  $o.Add('R' + $T + $r + $T + 'ok')",
+  "  foreach ($d in Get-ChildItem -LiteralPath $p -Directory -Force -ErrorAction SilentlyContinue) {",
+  "    foreach ($f in Get-ChildItem -LiteralPath $d.FullName -Filter *.jsonl -File -Force -ErrorAction SilentlyContinue) {",
+  "      if ($f.LastWriteTimeUtc -gt $cut) { $o.Add('F' + $T + $f.FullName + $T + $f.Length + $T + (Ms $f.LastWriteTimeUtc)) }",
+  "    }",
+  "  }",
+  "}",
+  "$o -join \"`n\"",
+].join("\n");
+
+// 2단계: 바뀐 파일만 읽기. json은 통째로, jsonl은 끝에서부터 거꾸로 읽어 user/assistant 줄 40개가 모일 때까지(최대 8MB).
+// 큰 줄(도구 결과 등)은 type·timestamp·도구 id만 남긴 짧은 줄로 바꿔서 보낸다. 출력은 줄마다 base64.
+const SES_TAIL_FN = [
+  "$KEEPT = '^\\{\"type\":\"(custom-title|last-prompt|agent-name|summary)\"'",
+  "function Stub($l, $ty) {",
+  "  $ts = ''; $m = [regex]::Matches($l, '\"timestamp\":\"([^\"]+)\"'); if ($m.Count) { $ts = $m[$m.Count - 1].Groups[1].Value }",
+  "  $tr = @([regex]::Matches($l, '\"tool_use_id\":\"([A-Za-z0-9_-]+)\"') | ForEach-Object { '\"' + $_.Groups[1].Value + '\"' }) -join ','",
+  "  $tu = @([regex]::Matches($l, '\"type\":\"tool_use\",\"id\":\"([A-Za-z0-9_-]+)\",\"name\":\"([A-Za-z0-9_.:-]+)\"') | ForEach-Object { '{\"id\":\"' + $_.Groups[1].Value + '\",\"name\":\"' + $_.Groups[2].Value + '\"}' }) -join ','",
+  "  $sr = [regex]::Match($l, '\"stop_reason\":\"([a-z_]+)\"').Groups[1].Value",
+  "  $sc = [regex]::Match($l, '\"isSidechain\":(true|false)').Groups[1].Value",
+  "  '{\"_cut\":true,\"type\":\"' + $ty + '\",\"timestamp\":\"' + $ts + '\",\"_sr\":\"' + $sr + '\",\"isSidechain\":' + ($(if ($sc -eq 'true') { 'true' } else { 'false' })) + ',\"_tr\":[' + $tr + '],\"_tu\":[' + $tu + ']}'",
+  "}",
+  "function Tl($p, $known) {",
+  "  $fs = [IO.File]::Open($p, 'Open', 'Read', 'ReadWrite, Delete')",
+  "  try {",
+  "    $len = $fs.Length; $pos = $len; $acc = New-Object byte[] 0; $stop = [Math]::Max(0, [long]$known)",
+  "    $parts = @(); $first = 0",
+  "    while ($pos -gt $stop -and ($len - $pos) -lt 8MB) {",
+  "      $n = [Math]::Min(262144, $pos - $stop); $pos -= $n",
+  "      [void]$fs.Seek($pos, 'Begin'); $b = New-Object byte[] $n; $r = 0",
+  "      while ($r -lt $n) { $k = $fs.Read($b, $r, $n - $r); if ($k -le 0) { break }; $r += $k }",
+  "      $nb = New-Object byte[] ($n + $acc.Length); [Buffer]::BlockCopy($b, 0, $nb, 0, $n); [Buffer]::BlockCopy($acc, 0, $nb, $n, $acc.Length); $acc = $nb",
+  "      $s = [Text.Encoding]::UTF8.GetString($acc); $parts = $s.Split([char]10)",
+  "      $first = $(if ($pos -gt $stop) { 1 } else { 0 })",
+  "      $c = 0; for ($i = $first; $i -lt $parts.Length; $i++) { $l = $parts[$i]; if ($l.Length -lt 400000 -and $l.StartsWith('{\"parentUuid\"') -and $l -match '\"role\":\"(user|assistant)\"' -and -not ($l -match '\"isSidechain\":(true|false),\"attachment\":')) { $c++ } }",
+  "      if ($c -ge 40) { break }",
+  "    }",
+  "    $out = New-Object System.Collections.Generic.List[string]",
+  "    $last = $parts.Length - 1; $used = $len",
+  "    if ($last -ge $first -and $parts[$last].Length -gt 0) { $used = $len - [Text.Encoding]::UTF8.GetByteCount($parts[$last]) }",
+  "    $reset = $(if ($pos -gt $stop -or $stop -eq 0) { 1 } else { 0 })",
+  "    for ($i = $first; $i -lt $last; $i++) {",
+  "      $l = $parts[$i].TrimEnd([char]13); if ($l.Length -lt 2) { continue }",
+  "      $h = $l.Substring(0, [Math]::Min(400, $l.Length))",
+  "      if ($h -match $KEEPT) { $out.Add($l); continue }",
+  "      if ($h.StartsWith('{\"type\"') -or $h -match '\"isSidechain\":(true|false),\"attachment\":' -or $h -match '^\\{\"type\":') { continue }",
+  "      if ($l.Length -le 16384) { $out.Add($l); continue }",
+  "      $ty = ''; if ($h -match '\"type\":\"user\"') { $ty = 'user' } elseif ($h -match '\"type\":\"system\"') { $ty = '' } elseif ($l.Contains('\"role\":\"assistant\"')) { $ty = 'assistant' }",
+  "      if ($ty) { $out.Add((Stub $l $ty)) }",
+  "    }",
+  "    if ($out.Count -gt 200) { $out = $out.GetRange($out.Count - 200, 200) }",
+  "    [string]$used + [char]9 + $reset + [char]9 + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($out -join \"`n\")))",
+  "  } finally { $fs.Close() }",
+  "}",
+].join("\n");
+// items: [{path, kind:'D'|'F', from}] — from: 이미 읽은 크기(덧붙은 부분만 읽기, 0이면 처음부터 끝까지 거꾸로)
+const SES_READ_PS = (items) => [
+  SES_TAIL_FN,
+  "$T = [char]9",
+  "$o = New-Object System.Collections.Generic.List[string]",
+  ...items.map((it) => it.kind === "D"
+    ? `try { $o.Add('D' + $T + ${psStr(it.path)} + $T + [Convert]::ToBase64String([IO.File]::ReadAllBytes(${psStr(it.path)}))) } catch { $o.Add('E' + $T + ${psStr(it.path)} + $T + $_.Exception.Message) }`
+    : `try { $o.Add('F' + $T + ${psStr(it.path)} + $T + (Tl ${psStr(it.path)} ${Math.max(0, it.from | 0)})) } catch { $o.Add('E' + $T + ${psStr(it.path)} + $T + $_.Exception.Message) }`),
+  "$o -join \"`n\"",
+].join("\n");
+
+const Ses = {
+  files: new Map(), live: new Map(), desk: new Map(), deskMt: new Map(), waitIn: new Set(), st: new Map(),
+  started: false, timer: null, roots: [], liveDir: false, lastScan: 0, scanning: false, err: "", primed: false,
+  dec(b64) { return b64 ? new TextDecoder("utf-8").decode(b64ToBytes(b64)) : ""; },
+  lines(text) {
+    const out = [];
+    for (const raw of String(text).split("\n")) { const s = raw.trim(); if (!s) continue; const j = tryJson(s); if (j && typeof j === "object") out.push(j); }
+    return out;
+  },
+  textOf(content) {
+    if (typeof content === "string") return content;
+    if (!Array.isArray(content)) return "";
+    return content.filter((c) => c && c.type === "text" && typeof c.text === "string").map((c) => c.text).join("\n");
+  },
+  // 사람이 친 요청만 (명령 출력·시스템 알림·도구 결과 제외)
+  promptText(e) {
+    if (e.isMeta || e.isCompactSummary || e.isVisibleInTranscriptOnly) return null;
+    const c = e.message && e.message.content;
+    if (Array.isArray(c) && c.some((x) => x && x.type === "tool_result")) return null;
+    const t = this.textOf(c);
+    if (!t) return null;
+    const cmd = /<command-name>([^<]*)<\/command-name>/.exec(t);
+    if (cmd) { const a = /<command-args>([\s\S]*?)<\/command-args>/.exec(t); return (cmd[1] + (a && a[1].trim() ? " " + a[1].trim() : "")).trim(); }
+    if (/^\s*<(local-command-stdout|local-command-stderr|command-message|bash-stdout|bash-stderr|bash-input|task-notification)/.test(t)) return null;
+    if (/^Caveat: The messages below were generated/.test(t)) return null;
+    return t.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim() || null;
+  },
+  toolBrief(b) {
+    const i = (b && b.input) || {};
+    const pick = i.command || i.file_path || i.path || i.pattern || i.url || i.query || i.description || i.prompt || "";
+    return (b.name || "도구") + (pick ? ": " + clip(String(pick).replace(/\s+/g, " "), 80).replace(/\n…\(\d+자 생략\)$/, "…") : "");
+  },
+  analyze(ents) {
+    const v = { cwd: "", title: "", agentName: "", lastPrompt: "", firstPrompt: "", prompts: [], replies: [], pending: new Map(), todos: null, last: null, endTurn: false, lastAt: 0, turnStart: 0, gitBranch: "", errText: "" };
+    for (const e of ents) {
+      if (!e || e.isSidechain) continue;
+      const at = e.timestamp ? Date.parse(e.timestamp) || 0 : 0;
+      if (e.cwd) v.cwd = e.cwd;
+      if (e.gitBranch) v.gitBranch = e.gitBranch;
+      switch (e.type) {
+        case "custom-title": if (e.customTitle) v.title = String(e.customTitle); continue;
+        case "summary": if (e.summary && !v.title) v.title = String(e.summary); continue;
+        case "agent-name": if (e.agentName) v.agentName = String(e.agentName); continue;
+        case "last-prompt": if (e.lastPrompt) v.lastPrompt = String(e.lastPrompt); continue;
+        case "system":
+          if (at) v.lastAt = at;
+          if (e.subtype === "stop_hook_summary") { v.endTurn = true; if (!v.pending.size && v.last !== "error") v.last = "text"; }
+          else if (/error/i.test(e.subtype || "") || e.level === "error") { v.last = "error"; v.errText = clip(String(e.content || e.subtype || ""), 200); }
+          continue;
+        case "user": case "assistant": break;
+        default: continue;
+      }
+      if (at) v.lastAt = at;
+      const c = e.message && e.message.content;
+      if (e.type === "user") {
+        const trs = e._cut ? e._tr || [] : Array.isArray(c) ? c.filter((x) => x && x.type === "tool_result").map((x) => x.tool_use_id) : [];
+        for (const id of trs) v.pending.delete(id);
+        if (trs.length) { v.last = "tool_result"; v.endTurn = false; continue; }
+        if (e._cut) { v.prompts.push({ at, text: "(긴 요청)" }); v.last = "prompt"; v.endTurn = false; v.turnStart = at; v.pending.clear(); continue; }
+        const tt = this.textOf(c);
+        if (/^\[Request interrupted by user/.test(tt || "")) { v.last = "interrupt"; v.pending.clear(); v.endTurn = true; continue; }
+        const p = this.promptText(e);
+        if (p) { v.prompts.push({ at, text: p }); if (!v.firstPrompt) v.firstPrompt = p; v.last = "prompt"; v.endTurn = false; v.turnStart = at || v.turnStart; v.pending.clear(); }
+        continue;
+      }
+      // assistant
+      if (e.isApiErrorMessage) { v.last = "error"; v.errText = clip(this.textOf(c) || "API 오류", 200); continue; }
+      const sr = e._cut ? e._sr : e.message && e.message.stop_reason;
+      const blocks = e._cut ? (e._tu || []).map((t) => ({ type: "tool_use", id: t.id, name: t.name, input: {} })) : Array.isArray(c) ? c : [];
+      for (const b of blocks) {
+        if (!b) continue;
+        if (b.type === "tool_use") {
+          v.pending.set(b.id, { name: b.name, brief: this.toolBrief(b), at });
+          v.last = "tool"; v.endTurn = false;
+          if (b.name === "TodoWrite" && b.input && Array.isArray(b.input.todos)) v.todos = b.input.todos.map((t) => ({ text: t.content || t.subject || "", active: t.activeForm || "", status: t.status }));
+        } else if (b.type === "text" && b.text && b.text.trim()) {
+          v.replies.push({ at, text: b.text.trim() });
+          if (!v.pending.size) v.last = "text";
+        }
+      }
+      if (sr === "end_turn" || sr === "stop_sequence") { v.endTurn = true; if (!v.pending.size) v.last = "text"; }
+    }
+    return v;
+  },
+  // 한 세션의 상태 정하기. live: 실행 중 표시(~/.claude/sessions), v: 기록 분석
+  stateOf(s) {
+    const v = s.v, now = Date.now();
+    const idle = (now - Math.max(s.mtime || 0, (v && v.lastAt) || 0, (s.live && s.live.statusAt) || 0)) / 1000;
+    const tl = v && v.pending.size ? [...v.pending.values()].pop() : null;
+    // 허락을 묻지 않는 모드(데스크톱 앱 세션 설정)면 도구가 오래 걸려도 '작업 중'
+    const noAsk = s.desk && /bypass|dontask|yolo|auto/i.test(s.desk.perm || "");
+    const waitTool = () => (tl && SES_ASK_TOOLS.test(tl.name) ? "ask" : tl && SES_PLAN_TOOLS.test(tl.name) ? "plan" : null);
+    const ended = () => {
+      if (!v) return "idle";
+      if (v.last === "error") return "error";
+      if (v.last === "interrupt") return "stopped";
+      return idle < SES.DONE_KEEP_H * 3600 && (v.endTurn || v.last === "text") ? "done" : "idle";
+    };
+    if (s.desk && s.desk.awaiting) return "waiting";
+    const deskFresh = s.desk && s.desk.mtime && v && s.desk.mtime >= (v.lastAt || 0) - 2000;
+    if (s.live) {
+      const st = String(s.live.status || "").toLowerCase();
+      if (/wait|permission|approv|input|ask/.test(st)) return waitTool() || "waiting";
+      if (/busy|run|work|stream|think/.test(st)) {
+        if (waitTool()) return waitTool();
+        if (tl && idle > SES.WAIT_IDLE && !noAsk) return "waiting";
+        return "working";
+      }
+      if (waitTool()) return waitTool();
+      if (tl && v.last === "tool" && idle < 6 * 3600 && !noAsk) return "waiting";
+      if (deskFresh && s.desk.cat === "blocked" && v.last !== "error") return "needs";
+      return ended();
+    }
+    // 실행 중 표시가 없으면 기록만 보고 짐작
+    if (!v) return "idle";
+    if (this.liveDir && idle > 90) return v.last === "error" ? "error" : v.last === "interrupt" ? "stopped" : idle < SES.DONE_KEEP_H * 3600 && v.endTurn ? "done" : "closed";
+    if (v.last === "error") return "error";
+    if (v.last === "interrupt") return "stopped";
+    if (tl) return waitTool() || (idle > SES.WAIT_IDLE && !noAsk ? "waiting" : "working");
+    if (v.last === "prompt" || v.last === "tool_result") return idle > SES.STALE_MIN * 60 ? "stale" : "working";
+    if (v.last === "text") return v.endTurn || idle > 15 ? ended() : "working";
+    return "idle";
+  },
+  folder(s) { const base = String((s.live && s.live.cwd) || (s.v && s.v.cwd) || (s.desk && s.desk.cwd) || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop(); return base || "Claude Code"; },
+  title(s) {
+    const t = (s.desk && s.desk.title) || (s.v && s.v.title) || (s.live && s.live.name) || (s.v && (s.v.agentName || s.v.firstPrompt || s.v.lastPrompt)) || "";
+    return clip(String(t).replace(/\s+/g, " ").trim(), 60).replace(/\n…\(\d+자 생략\)$/, "…") || "(제목 없음)";
+  },
+  start() {
+    if (this.started || !S.fsOk || !S.win32) return;
+    this.started = true;
+    this.scan(true).catch(() => {});
+  },
+  schedule() {
+    clearTimeout(this.timer);
+    if (!S.settings.sesWatch) return;
+    const busy = [...this.st.values()].some((x) => x.state === "working" || x.state === "waiting" || x.hold);
+    this.timer = setTimeout(() => this.scan(false).catch(() => {}), busy ? SES.FAST : SES.POLL);
+  },
+  async scan(first) {
+    if (this.scanning || !S.fsOk || !S.win32) return;
+    if (!S.settings.sesWatch && !first) return;
+    this.scanning = true;
+    try {
+      const out = await PS.run(SES_LIST_PS(sesRoots(), SES.HOURS), 20000);
+      const files = [], desks = [], roots = [], live = new Map(), waitIn = new Set();
+      let liveDir = false;
+      for (const ln of String(out).split(/\r?\n/)) {
+        const p = ln.split("\t");
+        if (p[0] === "S") liveDir = p[1] === "ok";
+        else if (p[0] === "L") {
+          if (p[2] !== "1") continue; // 프로세스가 없으면 남은 파일
+          const j = tryJson(this.dec(p[4])); if (!j || !j.sessionId) continue;
+          const at = Date.parse(j.statusUpdatedAt || j.updatedAt || "") || +j.statusUpdatedAt || +j.updatedAt || +p[3] || 0;
+          live.set(j.sessionId, { pid: p[1], status: j.status || "", name: j.name || "", cwd: j.cwd || "", entry: j.entrypoint || j.kind || "", statusAt: at });
+        } else if (p[0] === "W") waitIn.add(p[1]);
+        else if (p[0] === "D") desks.push({ path: p[1], size: +p[2] || 0, mtime: +p[3] || 0 });
+        else if (p[0] === "R") roots.push({ path: p[1], ok: p[2] === "ok" });
+        else if (p[0] === "F" && p[1]) files.push({ path: p[1], size: +p[2] || 0, mtime: +p[3] || 0 });
+      }
+      this.roots = roots; this.liveDir = liveDir; this.live = live; this.waitIn = waitIn;
+      files.sort((a, b) => b.mtime - a.mtime);
+      const keep = files.slice(0, SES.MAX);
+      const items = [];
+      for (const d of desks) if (this.deskMt.get(d.path) !== d.mtime) items.push({ kind: "D", path: d.path, mtime: d.mtime });
+      for (const f of keep) { const r = this.files.get(f.path); if (!r || r.size !== f.size || r.mtime !== f.mtime) items.push({ kind: "F", path: f.path, from: r && f.size >= r.used ? r.used : 0, f }); }
+      for (let i = 0; i < items.length; i += 6) {
+        const part = items.slice(i, i + 6);
+        const got = await PS.run(SES_READ_PS(part), 45000);
+        for (const ln of String(got).split(/\r?\n/)) {
+          const p = ln.split("\t");
+          if (p[0] === "E") { Dbg.log("ses read fail", p[1], p[2]); continue; }
+          const it = part.find((x) => x.path === p[1]); if (!it) continue;
+          if (p[0] === "D") this.ingestDesk(it, p[2]);
+          else if (p[0] === "F") this.ingest(it.f, +p[2] || 0, p[3] === "1", p[4]);
+        }
+      }
+      const live2 = new Set(keep.map((f) => f.path));
+      for (const k of [...this.files.keys()]) if (!live2.has(k)) this.files.delete(k);
+      const dk = new Set(desks.map((d) => d.path));
+      for (const k of [...this.deskMt.keys()]) if (!dk.has(k)) this.deskMt.delete(k);
+      this.update(first || !this.primed);
+      this.primed = true; this.err = ""; this.lastScan = Date.now();
+    } catch (e) {
+      this.err = errMsg(e); Dbg.log("ses scan fail", this.err);
+    } finally {
+      this.scanning = false;
+      if (S.view === "ses") renderSes();
+      this.schedule();
+    }
+  },
+  ingestDesk(it, b64) {
+    this.deskMt.set(it.path, it.mtime);
+    const j = tryJson(this.dec(b64)); if (!j) return;
+    const id = j.cliSessionId || j.sessionId; if (!id) return;
+    const pts = j.postTurnSummary && typeof j.postTurnSummary === "object" ? j.postTurnSummary : {};
+    this.desk.set(id, {
+      title: j.title || "", cwd: j.cwd || "", archived: !!j.isArchived, awaiting: !!j.interruptedAwaitingPerson,
+      lastAt: +j.lastActivityAt || 0, model: j.model || "", perm: String(j.permissionMode || ""), turns: j.completedTurns, mtime: it.mtime,
+      cat: String(pts.status_category || ""), detail: String(pts.status_detail || ""), needs: String(pts.needs_action || ""),
+      report: typeof j.lastTurnReport === "string" ? j.lastTurnReport : "",
+    });
+  },
+  ingest(f, used, reset, b64) {
+    let r = this.files.get(f.path);
+    const sid = f.path.replace(/^.*[\\/]/, "").replace(/\.jsonl$/i, "");
+    if (!r || reset) r = { path: f.path, sid, entries: [] };
+    const ents = this.lines(this.dec(b64));
+    r.entries = reset ? ents : r.entries.concat(ents);
+    if (r.entries.length > SES.KEEP_ENTRIES) r.entries = r.entries.slice(-SES.KEEP_ENTRIES);
+    r.size = f.size; r.mtime = f.mtime; r.used = used || f.size;
+    const old = r.v;
+    r.v = this.analyze(r.entries);
+    // 끝부분만 읽어서 빠진 정보는 앞서 알던 값으로
+    if (old) for (const k of ["title", "agentName", "firstPrompt", "cwd", "gitBranch"]) if (!r.v[k] && old[k]) r.v[k] = old[k];
+    if (old && !r.v.todos && old.todos) r.v.todos = old.todos;
+    this.files.set(f.path, r);
+  },
+  // 세션 목록 = jsonl 기록 + (기록이 아직 없는) 실행 중 세션. 보관한 세션은 뺀다
+  sessions() {
+    const out = [], seen = new Set();
+    for (const r of this.files.values()) {
+      seen.add(r.sid);
+      const desk = this.desk.get(r.sid);
+      if (desk && desk.archived) continue;
+      out.push({ id: r.sid, v: r.v, mtime: r.mtime, live: this.live.get(r.sid) || null, desk: desk || null });
+    }
+    for (const [id, l] of this.live) if (!seen.has(id)) { const desk = this.desk.get(id); if (!(desk && desk.archived)) out.push({ id, v: null, mtime: l.statusAt, live: l, desk: desk || null }); }
+    return out.sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+  },
+  update(silent) {
+    const now = Date.now();
+    for (const s of this.sessions()) {
+      const state = this.stateOf(s);
+      let m = this.st.get(s.id);
+      if (!m) { m = { state: null, seenWorking: false, notified: {} }; this.st.set(s.id, m); }
+      const prev = m.state; m.state = state; m.at = now;
+      if (state === "working") { if (prev !== "working") m.workSince = (s.v && s.v.turnStart) || now; m.seenWorking = true; m.hold = null; }
+      // 데스크톱 앱 세션은 끝난 뒤 앱이 한 줄 요약(postTurnSummary)을 쓰므로 잠깐(최대 25초) 기다렸다가 알린다
+      if (m.hold && (state === "done" || state === "needs")) {
+        const fresh = s.desk && s.v && s.desk.mtime >= (s.v.lastAt || 0) - 2000 && (s.desk.detail || s.desk.report);
+        if (fresh || now - m.hold.at > 25000) { const h = m.hold; m.hold = null; this.alert(s, m, h.prev, state); }
+        continue;
+      }
+      if (silent || prev == null || prev === state) continue;
+      if ((state === "done" || state === "needs") && s.live && /desktop/i.test(s.live.entry || "") && !(s.desk && s.v && s.desk.mtime >= (s.v.lastAt || 0) - 2000 && s.desk.detail)) { m.hold = { at: now, prev }; continue; }
+      this.alert(s, m, prev, state);
+    }
+  },
+  alert(s, m, prev, state) {
+    const name = this.folder(s), v = s.v;
+    const deskFresh = s.desk && v && s.desk.mtime >= (v.lastAt || 0) - 2000;
+    const short = (t, n) => clip(String(t).replace(/[#*`>_|]/g, "").replace(/\s+/g, " ").trim(), n).replace(/\n…\(\d+자 생략\)$/, "…");
+    let text = null;
+    if ((state === "done" || state === "needs") && (prev === "working" || prev === "waiting")) {
+      if (!m.seenWorking) return;
+      const took = (Date.now() - (m.workSince || Date.now())) / 1000;
+      m.seenWorking = false;
+      if (state === "needs") text = `${name}: 확인이 필요해요.` + (deskFresh && (s.desk.needs || s.desk.detail) ? " " + short(s.desk.needs || s.desk.detail, 80) : "");
+      else {
+        if (S.settings.sesLongOnly && took < 60) return;
+        const last = deskFresh && s.desk.detail ? s.desk.detail : v && v.replies.length ? v.replies[v.replies.length - 1].text : "";
+        text = `${name} 작업이 끝났어요.` + (last ? " " + short(last, 70) : "");
+      }
+    } else if (state === "needs" && prev === "done") {
+      text = `${name}: 확인이 필요해요.` + (deskFresh && (s.desk.needs || s.desk.detail) ? " " + short(s.desk.needs || s.desk.detail, 80) : "");
+    } else if ((state === "waiting" || state === "ask" || state === "plan") && prev === "working") {
+      const tl = v && v.pending.size ? [...v.pending.values()].pop() : null;
+      text = state === "ask" ? `${name} 세션이 질문에 답을 기다려요.` : state === "plan" ? `${name} 세션이 계획 확인을 기다려요.` : `${name} 세션이 1분 넘게 멈춰 있어요. 허락을 기다리는 것 같아요` + (tl ? ` (${short(tl.brief, 40)})` : "") + ".";
+    } else if (state === "error" && prev === "working") {
+      text = `${name} 세션이 오류로 멈췄어요.` + (v && v.errText ? " " + short(v.errText, 60) : "");
+      m.seenWorking = false;
+    }
+    if (!text || !S.settings.sesNotify) return;
+    const key = state + ":" + ((v && v.lastAt) || 0);
+    if (m.notified[key]) return; m.notified[key] = 1;
+    Dbg.log("ses alert", name, prev, "->", state);
+    Todo.notify(text);
+    Remind.push({ custom: { text, acts: [["보기", () => openUI("ses")], ["닫기", () => {}]] } });
+  },
+  stateLabel(id) { const m = this.st.get(id); return (SES_STATE[m && m.state] || ["?"])[0]; },
+  ago(ms) {
+    if (!ms) return "?";
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 60) return "방금"; if (s < 3600) return Math.floor(s / 60) + "분 전"; if (s < 86400) return Math.floor(s / 3600) + "시간 전"; return Math.floor(s / 86400) + "일 전";
+  },
+  todoLine(v) {
+    const t = v && v.todos; if (!t || !t.length) return "";
+    const done = t.filter((x) => x.status === "completed").length;
+    const cur = t.find((x) => x.status === "in_progress");
+    return `할 일 ${done}/${t.length}` + (cur ? ` · 지금: ${clip(cur.active || cur.text, 50)}` : "");
+  },
+  view(s, detail) {
+    const v = s.v;
+    const o = {
+      folder: this.folder(s), path: (s.live && s.live.cwd) || (v && v.cwd) || undefined, title: this.title(s), state: this.stateLabel(s.id), lastActivity: this.ago(s.mtime),
+      running: s.live ? "실행 중" : "꺼짐", where: s.live && /desktop/i.test(s.live.entry) ? "데스크톱 앱" : s.live ? "터미널 등" : undefined,
+      todo: this.todoLine(v) || undefined, waitingTool: v && v.pending.size ? [...v.pending.values()].pop().brief : undefined,
+      lastRequest: v && v.prompts.length ? clip(v.prompts[v.prompts.length - 1].text, detail ? 800 : 200) : (v && v.lastPrompt) ? clip(v.lastPrompt, 200) : undefined,
+      lastReply: v && v.replies.length ? clip(v.replies[v.replies.length - 1].text, detail ? 2000 : 400) : undefined,
+      appSummary: s.desk && (s.desk.detail || s.desk.report) ? clip([s.desk.detail, s.desk.needs && "할 일: " + s.desk.needs, s.desk.report].filter(Boolean).join(" / "), 700) : undefined,
+      error: (v && v.errText) || undefined, branch: (v && v.gitBranch) || undefined,
+    };
+    if (detail && v) {
+      o.todos = v.todos ? v.todos.map((t) => `[${t.status === "completed" ? "x" : t.status === "in_progress" ? ">" : " "}] ${t.text}`) : undefined;
+      o.recent = [...v.prompts.map((p) => ({ at: p.at, t: "사용자: " + clip(p.text, 400) })), ...v.replies.map((p) => ({ at: p.at, t: "Claude: " + clip(p.text, 600) }))].sort((a, b) => a.at - b.at).slice(-10).map((x) => x.t);
+    }
+    return o;
+  },
+  find(q) {
+    const list = this.sessions(); q = String(q || "").trim().toLowerCase(); if (!q) return null;
+    return list.find((s) => this.folder(s).toLowerCase() === q) || list.find((s) => (this.folder(s) + " " + this.title(s) + " " + ((s.v && s.v.cwd) || "")).toLowerCase().includes(q)) || null;
+  },
+  forClaude(which) {
+    if (!S.fsOk || !S.win32) return "이 기능은 설치된 Windows 앱에서만 돼요.";
+    const list = this.sessions();
+    if (!list.length) return this.roots.length && this.roots.every((r) => !r.ok) ? "이 PC에서 Claude Code 기록 폴더(~/.claude/projects)를 못 찾았어요." : `최근 ${SES.HOURS}시간 안에 움직인 Claude Code 세션이 없어요.`;
+    if (which) { const s = this.find(which); if (s) return { session: this.view(s, true) }; }
+    return { checkedAt: fmtTime(new Date(this.lastScan || Date.now())), note: "이 PC의 Claude Code 세션만 보여요. claude.ai 웹 세션은 PC에 기록이 없어요.", sessions: list.slice(0, 12).map((s) => this.view(s, false)) };
+  },
+  promptLines() {
+    const act = this.sessions().filter((s) => { const m = this.st.get(s.id); return m && ["working", "needs", "waiting", "ask", "plan", "done", "error"].includes(m.state); }).slice(0, 5);
+    return act.map((s) => `- ${this.folder(s)}: ${this.stateLabel(s.id)} (${this.ago(s.mtime)}) · ${this.title(s)}`).join("\n");
+  },
+  chatter() {
+    const w = this.sessions().filter((s) => (this.st.get(s.id) || {}).state === "working");
+    if (!w.length) return null;
+    const t = this.todoLine(w[0].v);
+    return `${this.folder(w[0])} 세션이 열심히 일하는 중이에요` + (t ? ` (${t.replace(/ · 지금:.*/, "")})` : "") + (w.length > 1 ? `. 다른 세션 ${w.length - 1}개도 작업 중이에요.` : ".");
+  },
+};
+
+/* ---------------- 세션 화면 ---------------- */
+function renderSes() {
+  const root = $("#sesScroll"); if (!root || S.view !== "ses") return;
+  root.textContent = "";
+  if (!S.fsOk || !S.win32) { root.append(el("div", { class: "muted", text: "다른 세션 보기는 설치된 Windows 앱에서 파일 권한이 있을 때만 돼요." })); return; }
+  const list = Ses.sessions();
+  root.append(el("div", { class: "ses-head" },
+    el("span", { class: "small muted", style: "flex:1", text: Ses.lastScan ? `이 PC의 Claude Code 세션 · ${fmtTime(new Date(Ses.lastScan))} 확인` : "확인하는 중…" }),
+    el("button", { class: "btn sm", text: "새로고침", onclick: () => Ses.scan(false) })));
+  if (Ses.err) root.append(el("div", { class: "small bad", text: "읽기 실패: " + Ses.err }));
+  if (!S.settings.sesWatch) root.append(el("div", { class: "small muted", text: "지켜보기가 꺼져 있어요 (설정 → 다른 세션)." }));
+  if (!list.length) {
+    const miss = Ses.roots.length && Ses.roots.every((r) => !r.ok);
+    root.append(el("div", { class: "muted", style: "margin-top:14px", text: miss ? "Claude Code 기록 폴더(~\\.claude\\projects)를 못 찾았어요. 이 PC에서 Claude Code를 쓰면 여기에 나와요." : Ses.lastScan ? `최근 ${SES.HOURS}시간 안에 움직인 세션이 없어요.` : "" }));
+  }
+  for (const s of list) {
+    const m = Ses.st.get(s.id) || {}, [label, cls] = SES_STATE[m.state] || ["확인 중", "idle"], v = s.v;
+    const td = Ses.todoLine(v);
+    const tl = v && v.pending.size ? [...v.pending.values()].pop() : null;
+    const lastR = (s.desk && (s.desk.needs || s.desk.detail)) || (v && v.replies.length ? v.replies[v.replies.length - 1].text : "");
+    root.append(el("div", { class: "ses s-" + cls },
+      el("div", { class: "ses-top" }, el("span", { class: "ses-dot" }), el("b", { text: Ses.folder(s) }), el("span", { class: "ses-st", text: label }), el("span", { class: "small muted", style: "margin-left:auto", text: Ses.ago(s.mtime) })),
+      el("div", { class: "ses-title", text: Ses.title(s) }),
+      td ? el("div", { class: "small", text: td }) : null,
+      tl && m.state !== "working" ? el("div", { class: "small", text: "멈춘 도구: " + tl.brief }) : null,
+      lastR ? el("div", { class: "ses-last small muted", text: clip(lastR.replace(/\s+/g, " "), 160).replace(/\n…\(\d+자 생략\)$/, "…") }) : null,
+      el("div", { class: "ses-acts" },
+        el("button", { class: "btn sm", text: "요약해 줘", onclick: () => { switchView("chat"); send(`'${Ses.folder(s)}' 세션(${Ses.title(s)}) 지금 어디까지 했는지 짧게 요약해 줘.`); } }),
+        (s.live && s.live.cwd) || (v && v.cwd) ? el("button", { class: "btn sm", text: "폴더 열기", onclick: () => S.desktop.shell.openPath((s.live && s.live.cwd) || v.cwd).catch((e) => toast(errMsg(e))) }) : null)));
+  }
+  root.append(el("div", { class: "small muted", style: "margin-top:12px", text: "이 PC에서 돈 Claude Code 세션(터미널, 데스크톱 앱 Code 탭, 원격 제어)만 보여요. claude.ai 웹 세션은 PC에 기록이 없어서 볼 수 없어요. 기록은 읽기만 해요. \"멈춤\"은 도구가 1분 넘게 그대로라는 뜻이라, 허락을 기다리는 중일 수도 있고 오래 걸리는 명령일 수도 있어요." }));
 }
 
 /* ---------------- 할 일 화면 ---------------- */
@@ -2917,6 +3425,14 @@ function renderSettings() {
       S.isApp && nst === "granted" ? el("button", { class: "btn sm", text: "알림 시험", onclick: () => S.desktop.notification.show({ body: "클로드 알림 시험이에요." }).then(() => toast("보냈어요"), (e) => toast("알림 실패: " + errMsg(e), 5000)) }) : null),
     el("div", { class: "small muted", text: "캐릭터 말풍선 알림은 권한 없이도 나와요. 할 일 목록은 캐릭터 오른쪽 클릭 → 할 일." })));
 
+  root.append(el("h3", { text: "다른 세션" }), el("div", { class: "box" },
+    tg("sesWatch", "이 PC의 Claude Code 세션 지켜보기", () => { if (S.settings.sesWatch) { Ses.start(); Ses.scan(false); } else clearTimeout(Ses.timer); }),
+    tg("sesNotify", "작업이 끝나거나 허락을 기다리면 알려 주기"),
+    tg("sesLongOnly", "1분 넘게 걸린 작업만 '끝났어요' 알림 (짧은 대답마다 울리지 않게)"),
+    el("div", { class: "small muted", text: "읽는 곳: ~\\.claude\\projects, ~\\.claude\\sessions, 데스크톱 앱 세션 목록. 읽기만 하고 고치지 않아요. Windows 알림은 위 '할 일 알림'의 설정을 따라요." }),
+    el("label", { class: "small muted", text: "기록 폴더 더 보기 (줄마다 하나, 보통 비워 두세요)" }),
+    el("textarea", { rows: 2, style: "width:100%", value: S.settings.sesRoots || "", onchange: (e) => { S.settings.sesRoots = e.target.value; saveSettings(); Ses.files.clear(); Ses.scan(false); } })));
+
   const seg = el("div", { class: "seg" }, [["quick", "빠름"], ["default", "기본"], ["complex", "깊게"]].map(([v, t]) =>
     el("button", { class: S.settings.modelTier === v ? "on" : "", text: t, onclick: () => { S.settings.modelTier = v; saveSettings(); renderSettings(); } })));
   const sel = el("select", { id: "modelSel", onchange: (e) => { S.settings.model = e.target.value; saveSettings(); renderSettings(); } },
@@ -2961,8 +3477,9 @@ function renderSettings() {
 function switchView(v) {
   S.view = v;
   for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.v === v);
-  $("#v-chat").classList.toggle("on", v === "chat"); $("#v-yt").classList.toggle("on", v === "yt"); $("#v-set").classList.toggle("on", v === "set"); $("#v-todo").classList.toggle("on", v === "todo");
+  $("#v-chat").classList.toggle("on", v === "chat"); $("#v-yt").classList.toggle("on", v === "yt"); $("#v-set").classList.toggle("on", v === "set"); $("#v-todo").classList.toggle("on", v === "todo"); $("#v-ses").classList.toggle("on", v === "ses");
   if (v === "todo") renderTodo();
+  if (v === "ses") { renderSes(); Ses.scan(false); }
   $("#newChat").style.visibility = v === "chat" ? "visible" : "hidden";
   if (v === "yt") { renderYT(); YT.refresh(false); }
   if (v === "set") { renderSettings(); if (S.isApp && S.win32 && S.fsOk && !S.startup) Startup.check(); }
@@ -3079,6 +3596,7 @@ async function startApp() {
   if (petMode()) await Pet.start().catch((e) => { console.warn("pet", e); notice("캐릭터를 띄우지 못했어요: " + errMsg(e)); });
   else if (S.transparent) { S.mode = "panel"; await panelSize(); }
   setTimeout(() => Todo.start(), petMode() ? 3500 : 800); // 인사 말풍선 다음에 놓친 알림
+  if (S.settings.sesWatch) setTimeout(() => Ses.start(), 2500);
   maybeHideAtBoot();
   if (REQ_PERMS.some((p) => S.perms[p] === "unavailable")) watchPerms();
   YT.refresh(false);

@@ -45,6 +45,7 @@
     return c.toDataURL(kind === "png" ? "image/png" : "image/jpeg").split(",")[1];
   }
   function psRespond(code) {
+    if (window.__psHook) { const r = window.__psHook(code, { dec, psStrings }); if (r != null) return r; }
     if (/GetFolderPath\('MyDocuments'\)/.test(code) && code.length < 80) return "C:\\Users\\tester\\Documents";
     if (/GetFolderPath\('MyPictures'\)/.test(code)) { dirs.add(HOME + "/Pictures"); dirs.add(HOME + "/Pictures/Screenshots"); return "C:\\Users\\tester\\Pictures"; }
     if (/ms-screenclip/.test(code)) {
@@ -299,6 +300,7 @@
     if (last.includes("지워")) { const r = await tool(opts, "run_command").execute({ command: "Remove-Item C:\\temp\\old.txt" }); return { text: await stream(opts, "결과: " + JSON.stringify(r)), truncated: false }; }
     if (last.includes("목록")) { const r = await tool(opts, "run_command").execute({ command: "Get-ChildItem ~ | Select-Object Name" }); return { text: await stream(opts, "목록이에요:\n```\n" + r.output + "\n```"), truncated: false }; }
     if (last.includes("휴지통")) { const r = await tool(opts, "trash").execute({ path: "~/companion-status/broken.json" }); return { text: await stream(opts, String(r)), truncated: false }; }
+    if (last.includes("다른 세션")) { const m = last.match(/'([^']+)' 세션/); const r = await tool(opts, "claude_sessions").execute(m ? { session: m[1] } : {}); window.__sesTool = r; return { text: await stream(opts, "세션 확인했어요."), truncated: false }; }
     if (last.includes("유튜브")) { const r = await tool(opts, "youtube_status").execute({}); window.__ytTool = r; return { text: await stream(opts, "**현황**\n- 채널 A: " + (r.channels ? r.channels[0].today : r)), truncated: false }; }
     if (last.includes("에러")) { const e = new Error("limit"); e.code = "rate_limited"; throw e; }
     return { text: await stream(opts, "안녕하세요! 무엇을 도와드릴까요?\n\n- 항목 하나 `code`\n- **굵게** 그리고 https://example.com 링크\n\n```js\nconsole.log('<b>x</b>')\n```\n<img src=x onerror=alert(1)>"), truncated: false };
