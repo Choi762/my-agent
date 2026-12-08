@@ -641,7 +641,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v27.3";
+const APP_VER = "v28";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -658,6 +658,7 @@ const DEFAULT_SETTINGS = {
   model: "",                 // 특정 모델 지정 ("" = 등급으로 자동). 못 쓰면 modelTier로 대신 답함
   effort: "",                // 생각 깊이 low | medium | high ("" = 기본)
   hideOnBoot: true,          // PC 켜진 직후엔 트레이에서 대기
+  hideTaskbar: true,         // 작업 표시줄에 앱 칸 안 띄우기 (트레이 아이콘이 있을 때만, v28)
   dailyGoal: 1,
   channelMap: {},            // channelId -> 상태 파일 이름
   petEnabled: true,          // 화면에 캐릭터 띄우기
@@ -1757,8 +1758,162 @@ async function setTray() {
   try {
     S.trayOn = true;
     await S.desktop.tray.set({ icon: TRAY_PNG(), iconIsTemplate: false, title: "클로드", toolTip: trayTip(), click: () => openUI() });
+    S.trayOk = true;
   } catch (e) { console.warn("tray", e); }
 }
+
+/* ---------------- 작업 표시줄에서 숨기기 (v28) ----------------
+   런타임 창 옵션(WindowOptions)에는 skipTaskbar가 없어서(모르는 옵션은 EINVAL),
+   상주 PowerShell로 이 앱 창(HWND)을 찾아 WS_EX_TOOLWINDOW를 켜고 ITaskbarList.DeleteTab으로 작업 표시줄 칸을 뺀다.
+   트레이 아이콘이 떠 있을 때만 (안 그러면 앱을 다시 열 곳이 없어짐). 끄면 스타일을 되돌리고 AddTab.
+   창 찾기: 제목(=<title>)·창 위치/크기(getBounds×배율)·항상 위·이 앱 프로세스(PowerShell의 부모들) 점수로 고르고, 애매하면 손대지 않는다. */
+const TB_CS = `using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class CcTb {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWL(IntPtr h, int i);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetWL(IntPtr h, int i, int v);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ITaskbarList { void HrInit(); void AddTab(IntPtr h); void DeleteTab(IntPtr h); void ActivateTab(IntPtr h); void SetActiveAlt(IntPtr h); }
+  [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")] class TaskbarListCls { }
+  const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000;
+  public static string List() {
+    StringBuilder sb = new StringBuilder();
+    Dictionary<uint, string> names = new Dictionary<uint, string>();
+    EnumWindows(delegate (IntPtr h, IntPtr l) {
+      StringBuilder c = new StringBuilder(256); GetClassName(h, c, 256);
+      if (!c.ToString().StartsWith("Chrome_WidgetWin")) return true;
+      StringBuilder t = new StringBuilder(512); GetWindowText(h, t, 512);
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (!names.ContainsKey(pid)) { string n = "?"; try { n = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch { } names[pid] = n; }
+      RECT r; GetWindowRect(h, out r);
+      sb.Append(h.ToInt64()).Append("|").Append(pid).Append("|").Append(names[pid]).Append("|").Append(IsWindowVisible(h) ? 1 : 0)
+        .Append("|").Append(GetWL(h, GWL_EXSTYLE)).Append("|").Append(GetWindow(h, 4) == IntPtr.Zero ? 0 : 1)
+        .Append("|").Append(r.L).Append(",").Append(r.T).Append(",").Append(r.R - r.L).Append(",").Append(r.B - r.T)
+        .Append("|").Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(t.ToString()))).Append("\\n");
+      return true;
+    }, IntPtr.Zero);
+    return sb.ToString();
+  }
+  public static string Set(long hv, bool hide) {
+    IntPtr h = new IntPtr(hv);
+    if (!IsWindow(h)) return "gone";
+    int ex = GetWL(h, GWL_EXSTYLE);
+    int nx = hide ? ((ex | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW) : (ex & ~WS_EX_TOOLWINDOW);
+    if (nx != ex) SetWL(h, GWL_EXSTYLE, nx);
+    string tb = "tab";
+    try { ITaskbarList t = (ITaskbarList)new TaskbarListCls(); t.HrInit(); if (hide) t.DeleteTab(h); else t.AddTab(h); Marshal.ReleaseComObject(t); }
+    catch (Exception e) { tb = e.GetType().Name; }
+    return ex + ">" + GetWL(h, GWL_EXSTYLE) + " " + tb;
+  }
+}`;
+const TB_PRE = "if (-not ('CcTb' -as [type])) {\nAdd-Type -TypeDefinition @'\n" + TB_CS + "\n'@\n}";
+// 이 PowerShell의 부모 프로세스들(= 앱 창을 가진 프로세스가 들어 있음)은 한 번만 구해 둔다
+const TB_LIST_PS = [
+  TB_PRE,
+  "if ($null -eq $global:CcTbAnc) { $a = @(); $p = $PID; for ($i = 0; $i -lt 6; $i++) { $q = $null; try { $q = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $p) -ErrorAction Stop } catch {}; if (-not $q -or -not $q.ParentProcessId) { break }; $p = [int]$q.ParentProcessId; $a += $p }; $global:CcTbAnc = ($a -join ',') }",
+  "'anc ' + $global:CcTbAnc + [Environment]::NewLine + [CcTb]::List()",
+].join("\n");
+const TB_SET_PS = (hs, hide) => TB_PRE + "\n" + "(@(" + hs.map((h) => String(Math.trunc(+h) || 0)).join(",") + ") | ForEach-Object { [string]$_ + ' ' + [CcTb]::Set([long]$_, $" + (hide ? "true" : "false") + ") }) -join ' ; '";
+const Taskbar = {
+  busy: false, again: false, state: "", started: false, dumped: false, touched: false, last: "",
+  // 숨겨도 되는 때: 설치된 Windows 앱 + 파일·명령 권한 + 트레이 아이콘이 떠 있음
+  can() { return !!(S.isApp && S.win32 && S.fsOk && S.trayOk); },
+  parse(raw) {
+    const lines = String(raw || "").split(/\r?\n/);
+    const anc = ((lines.find((l) => l.startsWith("anc ")) || "anc ").slice(4)).split(",").map(Number).filter((n) => n > 0);
+    const rows = [];
+    for (const l of lines) {
+      const f = l.split("|"); if (f.length < 8 || !/^-?\d+$/.test(f[0])) continue;
+      const [x, y, w, h] = f[6].split(",").map(Number);
+      let title = ""; try { title = b64ToUtf8(f[7]); } catch {}
+      rows.push({ hw: f[0], pid: +f[1], proc: f[2], vis: f[3] === "1", ex: +f[4] | 0, owned: f[5] === "1", x, y, w, h, title });
+    }
+    return { anc, rows };
+  },
+  // 점수: 제목 4, 위치·크기 3(크기만 1), 이 앱 프로세스 2, 항상 위 1, 안 보임 -3, 딸린 창 -2. 4점 미만이거나 애매하게 같으면 손대지 않음
+  pick(rows, want) {
+    const tol = Math.max(6, Math.round(4 * (want.sf || 1)));
+    const near = (a, b) => Math.abs(a - b) <= tol;
+    const tt = String(want.title || "").trim();
+    let best = -99, out = [];
+    for (const r of rows) {
+      let s = 0;
+      if (tt && r.title.trim() === tt) s += 4;
+      const w = want.rect;
+      if (w) { if (near(r.x, w.x) && near(r.y, w.y) && near(r.w, w.w) && near(r.h, w.h)) s += 3; else if (near(r.w, w.w) && near(r.h, w.h)) s += 1; }
+      if ((want.anc || []).includes(r.pid)) s += 2;
+      if (want.top && (r.ex & 8)) s += 1;
+      if (!r.vis) s -= 3;
+      if (r.owned) s -= 2;
+      r.score = s;
+      if (s > best) { best = s; out = [r]; } else if (s === best) out.push(r);
+    }
+    if (best < 4 || (out.length > 1 && best < 7)) return [];
+    return out;
+  },
+  start() {
+    if (this.started) return; this.started = true;
+    for (const ms of [1500, 6000, 20000]) setTimeout(() => this.sync("start"), ms);
+    setInterval(() => this.sync("tick"), 60000);
+    // 창을 숨겼다 다시 띄우면(캡처·숨기 30분 등) Claude 쪽이 칸을 다시 붙일 수 있어서 한 번 더
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(() => this.sync("shown"), 800); });
+  },
+  async sync(why) {
+    const hide = !!S.settings.hideTaskbar;
+    if (!this.can()) { this.state = !S.isApp || !S.win32 ? "" : !S.fsOk ? "nofs" : "notray"; return; }
+    if (!hide && !this.touched && why !== "setting") return;   // 한 번도 숨긴 적 없으면 그대로 둔다
+    if (this.busy) { this.again = true; return; }
+    this.busy = true;
+    try {
+      const raw = await PS.run(TB_LIST_PS, 25000);
+      const { anc, rows } = this.parse(raw);
+      const b = await S.desktop.window.getBounds().catch(() => null);
+      const sf = updateZoom.scale || window.devicePixelRatio || 1;
+      const want = { title: document.title, anc, top: !!S.transparent, sf,
+        rect: b ? { x: Math.round(b.x * sf), y: Math.round(b.y * sf), w: Math.round(b.width * sf), h: Math.round(b.height * sf) } : null };
+      const hits = this.pick(rows, want);
+      if (!hits.length) {
+        this.state = "notfound";
+        if (!this.dumped) { this.dumped = true; Dbg.log("taskbar notfound", JSON.stringify(want), rows.slice(0, 12).map((r) => `${r.proc}:${r.pid} v${+r.vis} ex${r.ex.toString(16)} ${r.x},${r.y},${r.w}x${r.h} "${r.title.slice(0, 30)}" s${r.score}`).join(" / ")); }
+        return;
+      }
+      const res = await PS.run(TB_SET_PS(hits.map((r) => r.hw), hide), 15000);
+      if (hide) this.touched = true;
+      this.state = hide ? "hidden" : "shown";
+      const line = `${hide ? "hide" : "show"} ${hits.map((r) => `${r.proc}:${r.pid} s${r.score} "${r.title.slice(0, 20)}"`).join(", ")} -> ${String(res).trim()}`;
+      if (line !== this.last || why === "setting") { this.last = line; Dbg.log("taskbar", why, line); }
+    } catch (e) {
+      this.state = "error"; this.err = errMsg(e);
+      Dbg.log("taskbar error", why, this.err);
+    } finally {
+      this.busy = false;
+      const n = document.getElementById("tbNote");
+      if (n) { n.textContent = this.note(); n.className = "small " + (this.state === "error" || this.state === "notfound" ? "wr" : "muted"); }
+      if (this.again) { this.again = false; setTimeout(() => this.sync("again"), 300); }
+    }
+  },
+  note() {
+    if (!S.isApp || !S.win32) return "설치된 Windows 앱에서만 돼요.";
+    if (!S.fsOk) return "파일·명령 권한이 있어야 숨길 수 있어요.";
+    if (!S.trayOk) return "트레이 아이콘이 없어서 숨기지 않았어요 (숨기면 앱을 다시 열 곳이 없어져요). 트레이 권한을 켜 주세요.";
+    if (this.state === "notfound") return "앱 창을 찾지 못해 그대로 뒀어요. 설정 → 문제 기록에 찾은 창 목록을 남겼어요.";
+    if (this.state === "error") return "숨기지 못했어요: " + (this.err || "") ;
+    if (!S.settings.hideTaskbar) return "작업 표시줄에 앱 칸이 보여요.";
+    return "작업 표시줄과 Alt+Tab 목록에서 빠져요. 트레이의 클로드 아이콘(왼쪽 클릭), 새 누르기, " + HOTKEY_MAIN + "로 열어요.";
+  },
+};
 function trayTip() {
   const sum = YT.summary(), ts = Todo.summary();
   const td = ts.next ? `다음 할 일 ${fmtTime(new Date(Todo.dueMs(ts.next)))} · ` : "";
@@ -4989,6 +5144,8 @@ function renderSettings() {
         el("button", { class: (S.settings.captureMode || "full") === v ? "on" : "", text: t, onclick: () => { S.settings.captureMode = v; saveSettings(); renderSettings(); } })))),
     el("div", { class: "small muted", text: (S.settings.captureMode || "full") === "full" ? "Windows의 Win+PrtScn으로 바로 찍어요. 안 되면 영역 고르기로 넘어가요. 찍은 파일은 휴지통으로 보내고 복사해 둔 글은 되돌려 놔요." : "Windows 캡처 도구가 열리면 찍을 영역을 골라요." }),
     tg("captureOnOpen", `${HOTKEY_MAIN}로 열 때도 화면 캡처부터 하기`),
+    el("div", { id: "tbRow" }, tg("hideTaskbar", "작업 표시줄에 앱 아이콘 안 띄우기 (트레이 아이콘은 그대로)", () => Taskbar.sync("setting")),
+      el("div", { class: "small " + (Taskbar.state === "error" || Taskbar.state === "notfound" || (S.isApp && S.win32 && S.settings.hideTaskbar && !Taskbar.can()) ? "wr" : "muted"), id: "tbNote", text: Taskbar.note() })),
     el("div", { class: "small muted", text: "완전히 끄려면 작업 표시줄 트레이의 클로드 아이콘을 오른쪽 클릭 → Exit." })));
 
   const canPet = S.isApp && S.perms.overlay === "granted";
@@ -5226,6 +5383,7 @@ async function startApp() {
   await setTray();
   await registerShortcuts();
   renderVoiceUI();
+  Taskbar.start();
   if (!S.fsOk) notice("파일 권한이 없어서 기억은 앱을 끄면 사라지고, 화면 캡처·명령 실행도 꺼져 있어요.", S.perms["full-access"] === "denied" ? el("button", { class: "btn sm", text: "권한 관리", onclick: () => S.desktop.permissions.manage().then(() => location.reload()).catch(() => {}) }) : null);
   Dbg.log("start", APP_VER, "perms", JSON.stringify(S.perms), "transparent", S.transparent, "pet", petMode());
   if (petMode()) await Pet.start().catch((e) => { console.warn("pet", e); notice("캐릭터를 띄우지 못했어요: " + errMsg(e)); });
