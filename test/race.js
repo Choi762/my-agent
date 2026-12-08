@@ -11,7 +11,7 @@ const fs = require("fs");
   await pp.click("#petCv");
   await pp.waitForTimeout(1200);
   const b = await pp.evaluate(() => window.__bounds());
-  console.log(b.width === 540 ? "PASS bar survives in-flight walk moves" : "FAIL " + JSON.stringify(b));
+  console.log(b.width === 540 + (await pp.evaluate(() => Pet.pad)) ? "PASS bar survives in-flight walk moves" : "FAIL " + JSON.stringify(b));
   console.log((await pp.evaluate(() => Dbg.lines)).join("\n"));
   await browser.close();
 })();

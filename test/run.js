@@ -298,7 +298,7 @@ const check = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if
   await pp.waitForFunction(() => document.documentElement.classList.contains("bar"));
   await pp.waitForTimeout(150);
   b = await pp.evaluate(() => window.__bounds());
-  check(b.width === 540 && b.y + b.height === 1040, "click opens chat bar on taskbar: " + JSON.stringify(b));
+  check(b.width === 540 + (await pp.evaluate(() => Pet.pad)) && b.y + b.height === 1040, "click opens chat bar on taskbar (+ fan room): " + JSON.stringify(b));
   check(await pp.evaluate(() => document.activeElement.id === "input"), "input focused in bar");
   await pp.setViewportSize({ width: b.width, height: b.height });
   await pp.screenshot({ path: OUT + "/13-bar-empty.png" });
