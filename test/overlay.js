@@ -78,17 +78,41 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   await p.screenshot({ path: OUT + "/o3-bar-high.png", omitBackground: true });
   // 가지 위에서 부채꼴 메뉴: 새 위·아래로 반씩, 바(입력칸)를 가리지 않음, 칸마다 제대로 골라짐
   await p.evaluate(() => Wheel.show(true)); await p.waitForTimeout(300);
-  const fan = await p.evaluate(() => {
-    const g = Wheel.g, c = document.querySelector("#composer .inrow").getBoundingClientRect(), H = innerHeight;
-    const pts = g.angs.map((a) => [g.x + Math.cos(a * Math.PI / 180) * (g.R - 6), H - g.fromBottom - Math.sin(a * Math.PI / 180) * (g.R - 6)]);
-    const hub = H - g.fromBottom;
+  // 칸 테두리(안·바깥 호와 양옆 선)와 아이콘 동그라미의 점을 훑어 화면 안인지, 입력칸에 닿지 않는지 본다
+  const fanCheck = () => p.evaluate(() => {
+    const g = Wheel.g, c = document.querySelector("#composer .inrow").getBoundingClientRect(), H = innerHeight, W = innerWidth, hub = H - g.fromBottom;
+    const P = (a, r) => [g.x + Math.cos(a * Math.PI / 180) * r, hub - Math.sin(a * Math.PI / 180) * r];
+    const pts = g.angs.map((a) => P(a, g.R - 6));
+    const outline = [];
+    g.angs.forEach((a, i) => {
+      const b0 = a - g.steps[i] / 2, b1 = a + g.steps[i] / 2;
+      for (let t = 0; t <= 20; t++) { const b = b0 + (b1 - b0) * t / 20; outline.push(P(b, g.Ro), P(b, g.r0)); }
+      for (let t = 0; t <= 20; t++) { const r = g.r0 + (g.Ro - g.r0) * t / 20; outline.push(P(b0, r), P(b1, r)); }
+    });
+    pts.forEach(([x, y]) => { for (let t = 0; t < 24; t++) { const d = t * Math.PI / 12; outline.push([x + Math.cos(d) * FAN.btn, y + Math.sin(d) * FAN.btn]); } });
+    const inBar = ([x, y]) => x > c.left && x < c.right && y > c.top && y < c.bottom;
+    const off = outline.filter(([x, y]) => x < 0 || x > W || y < 0 || y > H);
     return { split: !!g.split, up: pts.filter(([, y]) => y < hub).length, down: pts.filter(([, y]) => y > hub).length,
-      slotsOk: pts.every(([x, y], i) => Wheel.slotAt(x, y) === i), overBar: pts.some(([x, y]) => x > c.left && x < c.right && y > c.top - 19 && y < c.bottom + 19),
-      onScreen: pts.every(([x]) => x > 0 && x < innerWidth) };
+      slotsOk: pts.every(([x, y], i) => Wheel.slotAt(x, y) === i), overBar: outline.filter(inBar).length,
+      offScreen: off.length, worst: off.length ? off.reduce((m, [x, y]) => Math.max(m, -x, x - W, -y, y - H), 0).toFixed(1) : 0, R: g.R };
   });
-  check(fan.split && fan.up === 3 && fan.down === 3 && fan.slotsOk && !fan.overBar && fan.onScreen, "on a branch the fan menu splits above and below the bird, off the chat bar " + JSON.stringify(fan));
+  const fanOk = (f) => f.split && f.up + f.down === 6 && f.up >= 2 && f.down >= 2 && f.slotsOk && !f.overBar && !f.offScreen;
+  const fan = await fanCheck();
+  check(fanOk(fan) && fan.up === 3, "right branch: the fan menu splits above and below the bird, fully on screen, off the chat bar " + JSON.stringify(fan));
   await p.screenshot({ path: OUT + "/o4-fan-branch.png", omitBackground: true });
   await p.evaluate(() => Wheel.close());
+  // 다른 높이·왼쪽 가지에서도
+  for (const [side, hgt] of [["R", 0.5], ["R", 0.8], ["L", 0.5], ["L", 0.3]]) {
+    await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(200);
+    await p.evaluate(([sd, hh]) => { S.settings.branchMode = "fixed"; S.settings["branch" + sd] = hh; const b = Bird.branch(sd); Bird.setFeet(b.x, b.y, sd); Pet.dir = sd === "R" ? -1 : 1; return Pet.sync(true); }, [side, hgt]);
+    await p.waitForTimeout(200);
+    await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(250);
+    await p.evaluate(() => Wheel.show(true)); await p.waitForTimeout(250);
+    const f = await fanCheck();
+    check(fanOk(f), `${side} branch at ${hgt}: fan menu fully on screen, off the chat bar ` + JSON.stringify(f));
+    if (side === "L" && hgt === 0.5) await p.screenshot({ path: OUT + "/o5-fan-branch-left.png", omitBackground: true });
+    await p.evaluate(() => Wheel.close());
+  }
   await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
   check((await p.evaluate(() => window.__moves.length)) === 0, "the window never moved in the whole run");
   // 예전 방식으로 바꾸면 작은 창
