@@ -17,7 +17,8 @@ async function open(browser, pre, dsf) {
   await p.addInitScript("window.__preset = true; window.__bird = true; window.__minH = 302; window.__minW = 136; window.__clampTop = true;" + (pre || "") + MOCK);
   await p.goto(PAGE);
   await p.waitForFunction(() => document.documentElement.classList.contains("pet") && BIRD_IMG.complete);
-  await p.evaluate(() => { S.settings.petWalk = false; S.settings.petTalk = false; });
+  // 이 시험들은 예전 "작은 창" 방식 (화면 전체 창 방식은 overlay.js)
+  await p.evaluate(() => { S.settings.petWalk = false; S.settings.petTalk = false; if (!window.__overlay) { S.settings.birdWin = "small"; Pet.applied = null; Pet.lastWin = null; Pet.sync(true); } });
   await p.waitForTimeout(1400);
   await p.evaluate(() => { Pet.hush(); Pet.set("idle", 600000); });
   p.errors = errors;
@@ -88,7 +89,12 @@ async function shot(p, name) {
   const br = await p.evaluate(() => Bird.branch("R"));
   check(s.perch === "R" && Math.abs(s.feet.x - br.x) <= 1 && Math.abs(s.feet.y - br.y) <= 1, "perched on the right-edge branch: " + JSON.stringify(s.feet) + " vs " + JSON.stringify(br));
   check(s.dir === -1, "on the right branch the bird faces into the screen (left)");
-  check(s.b.width < 400 && s.b.x + s.b.width === 1920, "window shrinks back after landing: " + JSON.stringify(s.b));
+  const span0 = await p.evaluate(() => Pet.span);
+  check(span0 && s.b.x === span0.x && s.b.width === span0.width, "window does not move at the moment of landing (no blink): " + JSON.stringify(s.b));
+  await p.evaluate(() => Pet.say("hi", 3000)); await p.waitForTimeout(200);
+  s = await st(p);
+  check(s.b.width < 400 && s.b.x + s.b.width === 1920, "window shrinks back when something else needs it (talking): " + JSON.stringify(s.b));
+  await p.evaluate(() => Pet.hush()); await p.waitForTimeout(150);
   px = await pixels(p);
   check(px.solid > 1200, "branch + bird drawn (" + px.solid + " px)");
   await shot(p, "b3-branch-right.png");
@@ -194,6 +200,14 @@ async function shot(p, name) {
   await p.evaluate(() => Pet.set("sleep", 60000));
   await p.waitForTimeout(200);
   await shot(p, "b7-sleep.png");
+  await p.waitForTimeout(600);
+  const sp = await p.evaluate(() => Bird.pose(Date.now()).join());
+  check(sp.startsWith("sleepg,"), "asleep on the ground: sleeping picture with the tail lifted (" + sp + ")");
+  await p.evaluate(() => { const b = Bird.branch("L"); Bird.setFeet(b.x, b.y, "L"); Pet.set("idle", 1000); Pet.set("sleep", 60000); Pet.since -= 2000; });
+  const sp2 = await p.evaluate(() => Bird.pose(Date.now()).join());
+  check(sp2.startsWith("sleep,"), "asleep on a branch: sleeping picture (" + sp2 + ")");
+  await shot(p, "b7-sleep-branch.png");
+  await p.evaluate(() => { Pet.perch = null; Pet.y = Pet.ground; Pet.set("idle", 600000); return Pet.sync(true); });
   check(p.errors.length === 0, "no page errors: " + p.errors.join(" | "));
   await p.context().close();
 
@@ -204,13 +218,78 @@ async function shot(p, name) {
   await p.waitForFunction(() => !Pet.fl, null, { timeout: 4000 });
   await p.waitForTimeout(300);
   s = await st(p);
-  check(s.b.width <= 136 && s.b.height <= 302 && await p.evaluate(() => (S.settings.winMin || {}).w <= 136), "a flight never teaches a bigger min size; window small again after landing " + JSON.stringify(s.b));
+  await p.evaluate(() => Pet.say("hi", 3000)); await p.waitForTimeout(300); await p.evaluate(() => Pet.hush()); await p.waitForTimeout(300);
+  s = await st(p);
+  check(s.b.width <= 272 && s.b.height <= 302 && await p.evaluate(() => (S.settings.winMin || {}).w <= 136), "a flight never teaches a bigger min size; window small again after landing " + JSON.stringify(s.b));
   await p.evaluate(() => { Pet.perch = null; Pet.x = 900; Pet.y = Pet.ground; return Pet.sync(true); });
   await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(250);
   s = await st(p);
   const cvx = await p.evaluate(() => window.__bounds().x + document.querySelector("#petCv").getBoundingClientRect().left);
   check(s.b.width === 540 + 170 && s.b.x === 900 - 170 && cvx === 900, "chat bar normal size and bird stays where it was " + JSON.stringify(s.b) + " bird x " + cvx);
   await shot(p, "b11-bar-ground.png");
+  check(p.errors.length === 0, "no page errors: " + p.errors.join(" | "));
+  await p.context().close();
+
+  // 9c) 깜빡임: 창 옮기기(setBounds)가 늦게 끝나도, 그동안 새는 화면의 제자리에 그려져야 한다
+  p = await open(browser, "");
+  const scr = () => p.evaluate(() => {   // 화면 좌표로 본 새 그림 범위 (실제 창 위치 + 캔버스 안 위치)
+    const cv = document.querySelector("#petCv"), d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, b = window.__bounds(), r = cv.getBoundingClientRect();
+    let l = 1e9, t = 1e9, rr = -1, bt = -1;
+    for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3]) { l = Math.min(l, x); rr = Math.max(rr, x); t = Math.min(t, y); bt = Math.max(bt, y); }
+    // 창 밖으로 잘린 부분은 안 보이니 창 크기로 자른다
+    const L = b.x + r.left + l, R = b.x + r.left + rr, T = b.y + r.top + t, B = b.y + r.top + bt;
+    return rr < 0 ? null : { l: Math.max(L, b.x), r: Math.min(R, b.x + b.width), t: Math.max(T, b.y), b: Math.min(B, b.y + b.height) };
+  });
+  await p.evaluate(() => { Pet.perch = null; Pet.x = 900; Pet.y = Pet.ground; Pet.hush(); return Pet.sync(true); });
+  await p.waitForTimeout(100);
+  const g0 = await scr();
+  await p.evaluate(() => { window.__sbDelay = 250; Bird.flyTo(Bird.pickBranch("R")); });
+  await p.waitForTimeout(120);   // 창은 아직 안 옮겨짐
+  const g1 = await scr();
+  const near = (a, b, tol) => a && b && Math.abs(a.b - b.b) <= tol && Math.abs((a.l + a.r) / 2 - (b.l + b.r) / 2) <= tol;
+  check(near(g0, g1, 8), "take-off: while the window is still moving, the bird stays in place on screen " + JSON.stringify([g0, g1]));
+  await p.evaluate(() => { window.__sbDelay = 0; });
+  await p.waitForFunction(() => !Pet.fl, null, { timeout: 5000 });
+  const nL = await p.evaluate(() => window.__setBoundsN), bL = await p.evaluate(() => ({ ...window.__bounds() }));
+  const l0 = await scr();
+  await p.waitForTimeout(400);
+  const l1 = await scr(), bL2 = await p.evaluate(() => window.__bounds());
+  check(bL.x === bL2.x && bL.y === bL2.y && bL.width === bL2.width && near(l0, l1, 1), "landing on the branch: no window move, bird drawn in the same spot " + JSON.stringify([l0, l1]));
+  // 채팅 바 열기: 창이 늦게 옮겨져도 새는 화면 제자리
+  await p.evaluate(() => { Pet.perch = null; Pet.span = null; Pet.x = 900; Pet.y = Pet.ground; Pet.dir = 1; Pet.set("idle", 600000); return Pet.sync(true); });
+  await p.waitForTimeout(150);
+  const c0 = await scr();
+  await p.evaluate(() => { window.__sbDelay = 250; Pet.click(); });
+  const cs = [];
+  for (let i = 0; i < 8; i++) { await p.waitForTimeout(60); cs.push(await scr()); }
+  await p.waitForFunction(() => S.mode === "bar" && !Pet.opening, null, { timeout: 5000 });
+  await p.evaluate(() => { window.__sbDelay = 0; });
+  cs.push(await scr());
+  check(cs.every((c) => near(c0, c, 1)), "opening the chat bar: the bird never jumps on screen " + JSON.stringify([c0, ...cs.filter((c) => !near(c0, c, 1))].slice(0, 3)));
+  await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(400);
+  check(near(c0, await scr(), 1), "closing the chat bar: bird back in the same spot");
+  // 큰 창에서 세션 화면을 연 뒤(알림 "보기") 채팅 바를 열어도 세션 화면이 바 밑에 겹치지 않아야 함
+  await p.evaluate(() => openUI("ses")); await p.waitForTimeout(300);
+  await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
+  await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(300);
+  const sesVis = await p.evaluate(() => [...document.querySelectorAll('[id^="v-"]')].filter((v) => getComputedStyle(v).display !== "none").map((v) => v.id));
+  check(sesVis.join() === "v-chat", "chat bar after the sessions screen: only the chat view shows (" + sesVis + ")");
+  await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
+  // 높은 가지에서 채팅 바: 창은 화면 위로 못 나가도 새는 제 높이 그대로
+  await p.evaluate(() => { S.settings.branchMode = "fixed"; S.settings.branchR = 0.25; const b = Bird.branch("R"); Bird.setFeet(b.x, b.y, "R"); Pet.dir = -1; return Pet.sync(true); });
+  await p.waitForTimeout(200);
+  const h0 = await scr();
+  await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(300);
+  const h1 = await scr();
+  check(h0 && h1 && Math.abs(h0.b - h1.b) <= 1 && Math.abs(h0.t - h1.t) <= 1, "high branch: opening the chat bar keeps the bird at its height " + JSON.stringify([h0, h1]));
+  await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
+  await p.evaluate(() => { S.settings.branchMode = "random"; Pet.perch = null; Pet.y = Pet.ground; return Pet.sync(true); });
+  // 들고 있을 때: 날갯짓 없이 가만히 (그림이 바뀌지 않음)
+  await p.evaluate(() => { Pet.drag = { moved: true }; Pet.state = "held"; Pet.perch = null; Pet.x = 700; Pet.y = 500; Pet.sync(true); });
+  const hp = [];
+  for (let i = 0; i < 6; i++) { hp.push(await p.evaluate(() => Bird.pose(Date.now() - (Date.now() % 4700) + 1000).join())); await p.waitForTimeout(60); }
+  check(hp.every((x) => x === "stand,0"), "held: still picture, no flapping (" + [...new Set(hp)] + ")");
+  await p.evaluate(() => { Pet.drag = null; Pet.state = "idle"; });
   check(p.errors.length === 0, "no page errors: " + p.errors.join(" | "));
   await p.context().close();
 
