@@ -44,7 +44,7 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   await pp.click("#petCv");
   await pp.waitForTimeout(1200);
   b = await fit(); await pp.waitForTimeout(300);
-  check(b.width === 540 && b.y + b.height === 1040, "bar window on taskbar " + JSON.stringify(b));
+  check(b.width === 540 + (await pp.evaluate(() => Pet.pad)) && b.y + b.height === 1040, "bar window on taskbar (+ fan room) " + JSON.stringify(b));
   const comp = await pp.evaluate(() => { const r = document.querySelector("#composer").getBoundingClientRect(); return { bottom: r.bottom, vis: r.height > 0 }; });
   check(comp.vis && comp.bottom <= b.height + 1 && comp.bottom >= b.height - 20, "composer visible at bottom " + JSON.stringify(comp));
   check(await pp.evaluate(() => document.activeElement && document.activeElement.id === "input"), "input focused");

@@ -200,16 +200,16 @@ html.bar #app{background:transparent;border:0;justify-content:flex-end;position:
 html.bar #bar,html.bar #banner,html.bar #quick,html.bar #v-yt,html.bar #v-set,html.bar #v-todo{display:none}
 html.bar main{flex:0 0 auto}
 html.bar #v-chat{position:static;display:flex}
-html.bar #chatScroll{display:none;flex:none;margin:0 0 6px 78px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+html.bar #chatScroll{display:none;flex:none;margin:0 0 6px calc(78px + var(--fanpad,0px));background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 html.bar #chatScroll.has{display:block}
-html.bar #composer{margin-left:78px;border:0;background:transparent;padding:0 0 8px}
+html.bar #composer{margin-left:calc(78px + var(--fanpad,0px));border:0;background:transparent;padding:0 0 8px}
 html.bar .inrow{box-shadow:0 3px 12px rgba(0,0,0,.45);border-color:#5a4a40}
 html.bar #attach{background:var(--bg);border-radius:9px;padding:5px 8px;border:1px solid var(--line)}
-html.bar #petLayer{display:block;inset:auto;left:0;bottom:0;width:72px;height:78px}
+html.bar #petLayer{display:block;inset:auto;left:var(--fanpad,0px);bottom:0;width:72px;height:78px}
 html.bar #petCv{left:0!important;top:0!important}
-html.bar.barL #petLayer{left:auto;right:0}
-html.bar.barL #chatScroll{margin:0 78px 6px 0}
-html.bar.barL #composer{margin-left:0;margin-right:78px}
+html.bar.barL #petLayer{left:auto;right:var(--fanpad,0px)}
+html.bar.barL #chatScroll{margin:0 calc(78px + var(--fanpad,0px)) 6px 0}
+html.bar.barL #composer{margin-left:0;margin-right:calc(78px + var(--fanpad,0px))}
 /* 부채꼴 메뉴 (채팅 바에서 캐릭터를 꾹 누르면 캐릭터에서 펼쳐짐) */
 #wheel{position:fixed;display:none;left:0;right:0;bottom:0;z-index:8;user-select:none;touch-action:none}
 #wheel.on{display:block}
@@ -231,6 +231,8 @@ html.bar.barL #composer{margin-left:0;margin-right:78px}
 #wheel .lab:empty{display:none}
 #toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#47443e;color:var(--text);
   padding:7px 14px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:9}
+html.bar #toast{left:calc(50% + var(--fanpad,0px) / 2)}
+html.bar.barL #toast{left:calc(50% - var(--fanpad,0px) / 2)}
 #toast.on{opacity:1}
 
 /* permission / install card */
@@ -300,11 +302,11 @@ const APP_TITLE = "클로드 비서";
 const REQ_PERMS = ["full-access", "overlay", "shortcuts", "menu-bar", "notifications"];
 // 투명·항상 위 창 하나로 캐릭터(작은 창)와 대화창(큰 창)을 오간다. 옵션은 바꾸면 창이 새로 만들어지므로 늘 같은 값.
 const WIN_OPTS = { frame: false, transparent: true, alwaysOnTop: true, dragHeight: 0, hasShadow: false, resizable: true };
-const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC: 420, LONG: 250 };
+const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC: 420, LONG: 600, FLICK: 8 };
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v10";
+const APP_VER = "v11";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -880,7 +882,7 @@ function repaint() {
 
 /* ---------------- 원형 메뉴 (채팅 바에서 캐릭터 꾹 누르기) ---------------- */
 // 꾹 누른 채 항목 쪽으로 끌어서 놓으면 바로 실행, 그냥 놓으면 메뉴가 남아서 눌러 고를 수 있다
-const FAN = { r0: 44, R: 160, rim: 26, btn: 19, gap: 52 };
+const FAN = { r0: 44, R: 160, rim: 26, btn: 19, gap: 52, pad: 170 };
 const WICON = {
   gear: '<circle class="l" cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.6M12 17.9v2.6M3.5 12h2.6M17.9 12h2.6M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/>',
   chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M12 8.6v5M9.5 11.1h5"/>',
@@ -908,7 +910,8 @@ const Wheel = {
     if (dock === "left") return [80, -80];
     if (dock === "right") return [100, 260];
     if (dock === "top") return left ? [-95, -175] : [-85, -5];
-    return left ? [85, 172] : [95, 8];   // 아래: 위로 펼치되 바가 있는 쪽으로 기울임
+    // 아래: 바를 가리지 않게 위쪽 + 바 반대쪽으로 펼친다 (자리가 없으면 show()에서 안쪽으로 돌림)
+    return left ? [2, 88] : [178, 92];
   },
   // 부채꼴 크기: 버튼 사이가 FAN.gap 이상 되게
   radius(n, a0, a1) { const span = Math.abs(a1 - a0) * Math.PI / 180; return Math.max(FAN.R, Math.ceil((FAN.gap * (n - 1)) / span)); },
@@ -934,7 +937,7 @@ const Wheel = {
       return true;
     };
     if (!fits(a0, a1)) {
-      for (let k = 1; k <= 45; k++) {
+      for (let k = 1; k <= 120; k++) {
         if (fits(a0 + k, a1 + k)) { a0 += k; a1 += k; break; }
         if (fits(a0 - k, a1 - k)) { a0 -= k; a1 -= k; break; }
       }
@@ -1002,8 +1005,7 @@ const Wheel = {
     if (!this.open) return false;
     const i = this.slotAt(e.clientX, e.clientY);
     if (i >= 0) { const it = this.items[i]; Dbg.log("wheel pick", it.label); this.close(); setTimeout(() => it.run(), 30); return true; }
-    if (this.fromHold && i !== -2) { this.fromHold = false; return true; } // 꾹 눌렀다 그냥 놓음: 메뉴는 남겨 둠
-    if (this.fromHold) { this.fromHold = false; return true; }
+    // 아무것도 안 고르고 떼면 닫는다
     this.close(); return true;
   },
 };
@@ -1135,12 +1137,12 @@ const Pet = {
     cv.addEventListener("pointerleave", () => { this.hover = false; });
     cv.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      // 채팅 바가 열려 있을 때: 짧게 누르면 바 닫기, 꾹 누르면(0.5초) 바 메뉴
+      // 채팅 바가 열려 있을 때: 짧게 누르면 바 닫기, 누른 채 조금(8px) 움직이면 바로 메뉴 (가만히 0.6초 눌러도 열림)
       if (S.mode === "bar") {
         e.preventDefault(); this.drag = null; this.lastTouch = Date.now();
         if (Wheel.open) { Wheel.close(); return; }
         clearTimeout(this.press && this.press.t);
-        const pr = { menu: false };
+        const pr = { menu: false, sx: e.clientX, sy: e.clientY };
         pr.t = setTimeout(() => { if (this.press !== pr) return; pr.menu = true; this.press = null; Dbg.log("pet long press in bar"); Wheel.show(true); }, PET.LONG);
         this.press = pr; this.draw();
         return;
@@ -1159,7 +1161,13 @@ const Pet = {
       this.t++; this.draw(); this.sync();
     });
     // 누름을 뗀 곳이 캐릭터 밖이어도 받도록 창 전체에서 듣는다
-    window.addEventListener("pointermove", (e) => Wheel.move(e));
+    window.addEventListener("pointermove", (e) => {
+      const pr = this.press;
+      if (pr && S.mode === "bar" && Math.hypot(e.clientX - pr.sx, e.clientY - pr.sy) >= PET.FLICK) {
+        clearTimeout(pr.t); pr.menu = true; this.press = null; Dbg.log("pet flick in bar"); Wheel.show(true);
+      }
+      Wheel.move(e);
+    });
     const barUp = (e) => {
       if (!this.press && Wheel.open) { Wheel.up(e); return; }
       const pr = this.press; if (!pr) return;
@@ -1283,6 +1291,9 @@ const Pet = {
       const W = Math.max(PET.BARW, this.minSize().w);
       this.barLeft = this.x + W > a.x + a.width && this.x + PET.W - W >= a.x;
       document.documentElement.classList.toggle("barL", this.barLeft);
+      // 바 반대쪽에 투명한 여백(부채꼴 메뉴 자리). 화면 끝이면 있는 만큼만
+      this.pad = Math.max(0, Math.floor(Math.min(FAN.pad, this.barLeft ? a.x + a.width - (this.x + PET.W) : this.x - a.x)));
+      document.documentElement.style.setProperty("--fanpad", this.pad + "px");
       // 걷던 중 보낸 창 이동이 끝날 때까지 기다린 뒤 크기를 바꾼다 (늦게 도착한 이동이 창을 다시 줄이지 않게)
       for (let i = 0; i < 20 && this.moving; i++) await sleep(25);
       this.queued = null;
@@ -1322,8 +1333,8 @@ const Pet = {
     const want = has ? Math.min(msgs.scrollHeight + 22, PET.BARC) : 0;
     sc.style.height = has ? want + "px" : "";
     const m = this.minSize();
-    const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0), Wheel.needH()), W = Math.max(PET.BARW, m.w);
-    const bx = this.barLeft ? this.x + PET.W - W : this.x;
+    const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0), Wheel.needH()), pad = this.pad || 0, W = Math.max(PET.BARW, m.w) + pad;
+    const bx = this.barLeft ? this.x + PET.W + pad - W : this.x - pad;
     const r = { x: Math.round(bx), y: Math.round(this.ground + PET.H - H), width: W, height: H };
     if (this.lastWin && this.lastWin.y === r.y && this.lastWin.height === r.height && this.lastWin.x === r.x && this.lastWin.width === r.width) return;
     this.lastWin = r;

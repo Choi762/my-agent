@@ -29,19 +29,21 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   const x0 = await charScreenX();
   await openBar();
   let b = await p.evaluate(() => window.__bounds());
+  await p.setViewportSize({ width: b.width, height: b.height }); await p.waitForTimeout(50);
   const x1 = await charScreenX();
   check(Math.abs(x1 - x0) <= 1 && x0 === 1800, `character stays put when bar opens (${x0} -> ${x1})`);
-  check(b.x + b.width === 1800 + 72 && await p.evaluate(() => document.documentElement.classList.contains("barL")), "near right edge the bar opens to the left: " + JSON.stringify(b));
+  check(b.x + b.width === 1800 + 72 + 48 && await p.evaluate(() => document.documentElement.classList.contains("barL")), "near right edge the bar opens to the left: " + JSON.stringify(b));
   const inrow = await p.evaluate(() => { const r = document.querySelector(".inrow").getBoundingClientRect(); return [r.left, r.right]; });
-  check(inrow[1] <= b.width - 72, "input sits left of the character");
+  check(inrow[1] <= b.width - 72 - 48, "input sits left of the character (48px fan room on the screen-edge side)");
   await p.setViewportSize({ width: b.width, height: b.height });
   await p.screenshot({ path: OUT + "/p1-bar-left.png" });
   const fanInside = () => p.evaluate(() => [...document.querySelectorAll("#wheel .seg")].every((s) => { const r = s.getBoundingClientRect(); return r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; }));
   await p.evaluate(() => Pet.barMenu());
   b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height }); await p.waitForTimeout(200);
   check(await fanInside(), "bar on the left: fan stays inside the window");
-  const leftFan = await p.evaluate(() => { const r = document.querySelector('#wheel .ico[data-i="5"]').getBoundingClientRect(), c = document.querySelector("#petCv").getBoundingClientRect(); return r.right < c.left; });
-  check(leftFan, "fan opens toward the bar (left)");
+  // 오른쪽 화면 끝이라 바깥 자리(48px)가 모자람 → 위로 돌려서 최대한 덜 가림
+  const leftFan = await p.evaluate(() => { const c = document.querySelector("#petCv").getBoundingClientRect(); return [...document.querySelectorAll("#wheel .ico")].filter((g) => g.getBoundingClientRect().right < c.left - 4).length; });
+  check(leftFan <= 3, "near the screen edge the fan turns upward (" + leftFan + " of 6 over the bar side)");
   await p.screenshot({ path: OUT + "/p1b-fan-left.png" });
   await p.keyboard.press("Escape");
   await p.keyboard.press("Escape");
@@ -52,7 +54,7 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   await place(300);
   await openBar();
   b = await p.evaluate(() => window.__bounds());
-  check(b.x === 300 && !(await p.evaluate(() => document.documentElement.classList.contains("barL"))), "bar opens to the right with room: " + JSON.stringify(b));
+  check(b.x === 300 - 170 && !(await p.evaluate(() => document.documentElement.classList.contains("barL"))), "bar opens to the right with room: " + JSON.stringify(b));
   check((await charScreenX()) === 300, "character not moved");
 
   // 3) 바가 열린 채 답이 있어도 캐릭터를 누르면 바가 닫힘 (실제 마우스)
@@ -68,8 +70,10 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   // 꾹 누르기 → 원형 메뉴, 바는 그대로
   await p.evaluate(() => { S.settings.petWalk = true; });
   await p.mouse.move(cv.x, cv.y); await p.mouse.down();
-  await p.waitForTimeout(330);
-  check(await p.evaluate(() => S.mode === "bar" && Wheel.open), "long press (0.25s) opens the fan menu");
+  await p.mouse.move(cv.x + 3, cv.y - 3);
+  check(await p.evaluate(() => !Wheel.open), "tiny wobble while pressing does not open the menu");
+  await p.mouse.move(cv.x + 6, cv.y - 9);
+  check(await p.evaluate(() => S.mode === "bar" && Wheel.open), "moving 8px+ while pressing opens the fan menu at once");
   const labels = await p.evaluate(() => Wheel.items.map((i) => i.label));
   check(JSON.stringify(labels) === JSON.stringify(["설정", "새 채팅", "지금 화면 캡처", "할 일", "숨기 (30분)", "가만히 있기"]), "menu items: " + labels);
   b = await p.evaluate(() => window.__bounds());
@@ -78,6 +82,8 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   await p.waitForTimeout(150);
   await p.screenshot({ path: OUT + "/p3-wheel.png" });
   check(await fanInside(), "bar on the right: fan stays inside the window");
+  const overBar = await p.evaluate(() => { const c = document.querySelector("#chatScroll").getBoundingClientRect(), k = document.querySelector(".inrow").getBoundingClientRect(); const L = Math.min(c.width ? c.left : 1e9, k.left); return [...document.querySelectorAll("#wheel .seg")].filter((s) => s.getBoundingClientRect().right > L + 1).length; });
+  check(overBar === 0, "with room, the fan opens away from the chat bar (covers none of it)");
   const slot = (i) => p.evaluate((i) => { const g = document.querySelector(`#wheel .ico[data-i="${i}"]`).getBoundingClientRect(); return { x: g.x + g.width / 2, y: g.y + g.height / 2 }; }, i);
   // 끌어서 '가만히 있기'에 놓기
   await p.evaluate(() => { S.settings.petWalk = true; });
@@ -92,9 +98,14 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   const nMsg = await p.$$eval(".msg", (x) => x.length);
   b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height });
   const cv1 = await p.evaluate(() => { const r = document.querySelector("#petCv").getBoundingClientRect(); return { x: r.x + 36, y: r.y + 50 }; });
-  await p.mouse.move(cv1.x, cv1.y); await p.mouse.down(); await p.waitForTimeout(330); await p.mouse.up();
+  await p.mouse.move(cv1.x, cv1.y); await p.mouse.down(); await p.mouse.move(cv1.x, cv1.y - 14); await p.mouse.up();
   await p.waitForTimeout(150);
-  check(await p.evaluate(() => Wheel.open), "release without choosing keeps the wheel open");
+  check(await p.evaluate(() => !Wheel.open && S.mode === "bar"), "release without choosing closes the menu (bar stays)");
+  await p.mouse.move(cv1.x, cv1.y); await p.mouse.down(); await p.waitForTimeout(700);
+  check(await p.evaluate(() => Wheel.open), "holding still 0.6s also opens it");
+  await p.mouse.up(); await p.waitForTimeout(100);
+  check(await p.evaluate(() => !Wheel.open && S.mode === "bar"), "…and releasing there closes it");
+  await p.evaluate(() => Pet.barMenu());
   b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height }); await p.waitForTimeout(100);
   sp = await slot(2);
   await p.mouse.click(sp.x, sp.y);
