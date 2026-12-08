@@ -20,6 +20,13 @@ Windows PC용 개인 비서 앱. Claude 아티팩트로 만들고, Claude 데스
 - **할 일·알림**: `add_reminder` / `list_reminders` / `done_reminder` / `remove_reminder`, 문서\companion\todos.json. 시각이 되면 캐릭터 말풍선(했어요 / 10분 뒤) + Windows 알림(`notifications` 권한). 반복은 매일만. 앱이 꺼져 있던 동안 지난 알림은 켤 때 모아서. 우클릭 메뉴 → 할 일 창.
 - **클립보드 도우미**: Alt+Shift+C(또는 우클릭 메뉴) → 복사한 글 미리보기 + 번역·요약·다듬기·설명 버튼, 결과 복사 버튼. 그림이면 설명·글자 뽑기·번역.
 
+## 다른 세션 지켜보기 (v12)
+
+- 이 PC의 Claude Code 세션(터미널, 데스크톱 앱 Code 탭, 원격 제어)을 읽기만 해서 상태를 알려 준다. claude.ai 웹 세션은 PC에 기록이 없어 안 보인다.
+- 읽는 곳: `~/.claude/sessions/<pid>.json`(실행 중·busy/idle), `%LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\**\local_*.json`(데스크톱 앱 제목·보관·postTurnSummary), `~/.claude/projects/<폴더>/<sessionId>.jsonl`(대화 기록, 끝에서부터 거꾸로 읽고 이후엔 덧붙은 부분만). 세 곳 모두 같은 sessionId(jsonl 파일 이름)로 이어진다.
+- 상태: 작업 중 / 끝남 / 확인 필요(postTurnSummary blocked) / 멈춤(도구가 1분 넘게 그대로, 허락 기다림 추정) / 답 기다림(AskUserQuestion) / 오류 / 닫힘. 바뀌면 말풍선 + Windows 알림. 1분 미만 대답은 알리지 않음(설정).
+- 세션 탭, 우클릭 메뉴 "다른 세션 상황", 채팅 도구 `claude_sessions`. 시험: `node test/sessions.js`.
+
 ## 시험
 
 가짜 데스크톱 런타임(`test/mock.js`)으로 Playwright + Chrome에서 돌린다.
