@@ -17,7 +17,8 @@ async function open(browser, pre, dsf) {
   await p.addInitScript("window.__preset = true; window.__bird = true; window.__minH = 302; window.__minW = 136; window.__clampTop = true;" + (pre || "") + MOCK);
   await p.goto(PAGE);
   await p.waitForFunction(() => document.documentElement.classList.contains("pet") && BIRD_IMG.complete);
-  await p.evaluate(() => { S.settings.petWalk = false; S.settings.petTalk = false; });
+  // 이 시험들은 예전 "작은 창" 방식 (화면 전체 창 방식은 overlay.js)
+  await p.evaluate(() => { S.settings.petWalk = false; S.settings.petTalk = false; if (!window.__overlay) { S.settings.birdWin = "small"; Pet.applied = null; Pet.lastWin = null; Pet.sync(true); } });
   await p.waitForTimeout(1400);
   await p.evaluate(() => { Pet.hush(); Pet.set("idle", 600000); });
   p.errors = errors;
