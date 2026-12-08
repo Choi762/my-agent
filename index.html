@@ -4,21 +4,77 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>클로드 비서</title>
-<meta name="claude:search" content="Windows 데스크톱에 설치해 쓰는 개인 비서 앱이에요. 작업 표시줄 위를 종종걸음으로 다니고 화면 양쪽 끝 나뭇가지로 날아가 앉는 도트 새(벌잡이새) 캐릭터를 누르거나 단축키로 채팅 바를 열어 질문하고, 말로 묻고 소리로 답을 듣거나, 웹 검색, 메일·일정·노션 같은 연결된 프로그램 사용, 할 일 알림, 복사한 글 번역·요약, 화면 캡처 질문을 할 수 있어요. 어두운 채팅 창과 말풍선이 있는 데스크톱 펫·어시스턴트 형태예요.">
+<meta name="claude:search" content="Windows 데스크톱에 설치해 쓰는 개인 비서 앱이에요. 작업 표시줄 위를 걷고 화면 양쪽 끝 나뭇가지로 날아가 앉는 도트 새 캐릭터를 누르거나 단축키로 채팅 바를 열어 질문하고, 말로 묻고, 웹 검색, 메일·일정·노션 같은 연결된 프로그램, 할 일 알림, 복사한 글 번역·요약, 화면 캡처 질문을 할 수 있어요. 밤·낮·도트·유리·오로라·네온 등 13가지 테마와 파티클·잔상·글로우 이펙트, 저사양 모드를 고를 수 있는 데스크톱 펫·어시스턴트예요.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","overlay","shortcuts","menu-bar","notifications"]}</script>
 <style>
+/* 테마: html[data-theme] 가 색·글꼴·모서리·그림자를 정한다. 저사양: html.lite
+   밤(기본) 따뜻한 어둠 / 낮 밝은 종이 / 도트 픽셀 게임 창 / 숲 벌잡이새 색(초록·노란 목·청록 꼬리) / 유리 반투명·은은한 빛 */
 :root{
-  --bg:#262624; --panel:#2f2e2b; --panel2:#383733; --line:#42413c; --text:#ece9e1; --muted:#9e9b92;
-  --accent:#d97757; --accent2:#e8916f; --ok:#82b97f; --warn:#e2b453; --bad:#e2705f; --user:#3a3834;
-  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --scheme:dark; --font:"Pretendard Variable",Pretendard,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; --fs:14px;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  --bg:#262624; --panel:#2f2e2b; --panel2:#383733; --line:#42413c; --edge:#4a4842; --text:#ece9e1; --muted:#9e9b92;
+  --accent:#d97757; --accent2:#e8916f; --on-accent:#1d1b19; --ok:#82b97f; --warn:#e2b453; --bad:#e2705f; --user:#3a3834;
+  --code:#1d1c1a; --field:#1f1e1c; --focus:#7a5a48; --thumb:#4a4843;
+  --bg-a:color-mix(in srgb,var(--bg) 97%,transparent); --panel-a:var(--panel);
+  --bubble:#fbf7f0; --bubble2:#fff; --bubble-ink:#2b2622; --bubble-line:#e6dacd;
+  --shadow-s:0 2px 8px rgba(0,0,0,.35); --shadow-m:0 6px 22px rgba(0,0,0,.42); --frame:inset 0 1px 0 rgba(255,255,255,.04);
+  --glow-in:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent); --glow-send:none;
+  --wh-bg:rgba(24,23,21,.95); --wh-hot:rgba(84,52,38,.97); --wh-line:rgba(214,190,150,.28); --wh-ib:rgba(255,255,255,.06); --wh-ink:#efe5d6; --wh-ink-hot:#ffd2bf; --wh-sw:1; --wh-shadow:drop-shadow(0 6px 16px rgba(0,0,0,.5));
+  --rs:6px; --r:9px; --rl:13px; --bw:1px;
+}
+html[data-theme=day]{
+  --scheme:light;
+  --bg:#fbf9f5; --panel:#f3efe8; --panel2:#e8e2d7; --line:#e0d8cb; --edge:#d6ccbd; --text:#26231e; --muted:#746e64;
+  --accent:#c4613f; --accent2:#a94e30; --on-accent:#fff; --ok:#3b8a45; --warn:#a2720b; --bad:#c0443a; --user:#efe5d8;
+  --code:#f1ece3; --field:#fff; --focus:#dcae95; --thumb:#d3cabc;
+  --bubble:#fff; --bubble2:#f8f3ec; --bubble-ink:#26231e; --bubble-line:#e4dacd;
+  --shadow-s:0 2px 10px rgba(70,45,20,.16); --shadow-m:0 8px 26px rgba(70,45,20,.2); --frame:none;
+  --glow-in:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent);
+  --wh-bg:rgba(253,251,247,.97); --wh-hot:#f7e2d6; --wh-line:rgba(120,95,70,.25); --wh-ib:rgba(0,0,0,.03); --wh-ink:#3a342c; --wh-ink-hot:#a94e30; --wh-shadow:drop-shadow(0 6px 18px rgba(70,45,20,.28));
+}
+html[data-theme=pixel]{
+  --font:"Galmuri11","Galmuri9","Malgun Gothic",system-ui,sans-serif; --fs:13px;
+  --bg:#1d1f36; --panel:#272a4a; --panel2:#363a64; --line:#4a4e80; --edge:#efe8d2; --text:#f3eedf; --muted:#a9aacd;
+  --accent:#f2c14e; --accent2:#ffd877; --on-accent:#1d1f36; --ok:#72d47d; --warn:#f6a24f; --bad:#ff6f6f; --user:#3a3f72;
+  --code:#14152a; --field:#15172d; --focus:#f2c14e; --thumb:#4a4e80;
+  --bg-a:var(--bg);
+  --bubble:#f8f3e3; --bubble2:#fff; --bubble-ink:#1d1f36; --bubble-line:#1d1f36;
+  --shadow-s:3px 3px 0 rgba(0,0,0,.5); --shadow-m:4px 4px 0 rgba(0,0,0,.5); --frame:inset 0 0 0 2px #1d1f36,inset 0 0 0 4px #4a4e80;
+  --glow-in:0 0 0 2px var(--accent);
+  --wh-bg:rgba(29,31,54,.98); --wh-hot:#5b4a1d; --wh-line:#efe8d2; --wh-ib:#272a4a; --wh-ink:#f3eedf; --wh-ink-hot:#ffd877; --wh-sw:2; --wh-shadow:drop-shadow(4px 4px 0 rgba(0,0,0,.5));
+  --rs:0px; --r:0px; --rl:0px; --bw:2px;
+}
+html[data-theme=forest]{
+  --bg:#13241c; --panel:#1a3026; --panel2:#244135; --line:#2e5041; --edge:#3a6452; --text:#e9f1e4; --muted:#94ae9f;
+  --accent:#e9b949; --accent2:#f3cf6d; --on-accent:#13241c; --ok:#80d68b; --warn:#e9b949; --bad:#ec7a5c; --user:#2a4a3b;
+  --code:#0e1b15; --field:#0f1e17; --focus:#3fb8af; --thumb:#2e5041;
+  --bg-a:color-mix(in srgb,var(--bg) 93%,transparent); --panel-a:color-mix(in srgb,var(--panel) 94%,transparent);
+  --bubble:#f6f3e4; --bubble2:#fffdf3; --bubble-ink:#1d2a22; --bubble-line:#dcd4b3;
+  --shadow-s:0 2px 10px rgba(0,0,0,.38); --shadow-m:0 8px 26px rgba(0,0,0,.45),0 0 22px rgba(63,184,175,.08);
+  --glow-in:0 0 0 1px rgba(63,184,175,.55),0 0 16px rgba(63,184,175,.3); --glow-send:0 0 14px rgba(233,185,73,.45);
+  --wh-bg:rgba(15,32,24,.94); --wh-hot:rgba(140,74,38,.96); --wh-line:rgba(63,184,175,.38); --wh-ib:rgba(255,255,255,.05); --wh-ink:#e9f1e4; --wh-ink-hot:#ffe08a;
+  --wh-shadow:drop-shadow(0 6px 16px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(63,184,175,.18));
+}
+html[data-theme=glass]{
+  --bg:#171b26; --panel:#202636; --panel2:#2b3246; --line:#363e55; --edge:rgba(255,255,255,.18); --text:#eef2fa; --muted:#9ea7bc;
+  --accent:#8fb4ff; --accent2:#b7ceff; --on-accent:#10162a; --ok:#7ad7a8; --warn:#f0c46c; --bad:#ff8f8f; --user:#2c3a5c;
+  --code:rgba(0,0,0,.32); --field:rgba(0,0,0,.26); --focus:rgba(143,180,255,.6); --thumb:rgba(255,255,255,.18);
+  --bg-a:rgba(23,27,38,.8); --panel-a:rgba(32,38,54,.78);
+  --bubble:rgba(250,252,255,.9); --bubble2:#fff; --bubble-ink:#171b26; --bubble-line:rgba(255,255,255,.7);
+  --shadow-s:0 4px 16px rgba(0,0,0,.3),0 0 0 1px rgba(255,255,255,.06); --shadow-m:0 10px 32px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.1);
+  --frame:inset 0 1px 0 rgba(255,255,255,.1);
+  --glow-in:0 0 0 1px rgba(143,180,255,.5),0 0 20px rgba(143,180,255,.35); --glow-send:0 0 16px rgba(143,180,255,.55);
+  --wh-bg:rgba(24,29,42,.82); --wh-hot:rgba(80,104,160,.9); --wh-line:rgba(255,255,255,.2); --wh-ib:rgba(255,255,255,.08); --wh-ink:#eef2fa; --wh-ink-hot:#ffffff;
+  --wh-shadow:drop-shadow(0 8px 20px rgba(0,0,0,.45)) drop-shadow(0 0 12px rgba(143,180,255,.25));
+  --rs:8px; --r:11px; --rl:16px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-  font:14px/1.6 "Segoe UI","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden}
+  font:var(--fs,14px)/1.6 var(--font);color-scheme:var(--scheme);overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:var(--accent2)}
 ::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:#4a4843;border-radius:6px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--thumb);border-radius:var(--rs);border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-track{background:transparent}
 #app{display:flex;flex-direction:column;height:100vh}
 
@@ -28,16 +84,16 @@ a{color:var(--accent2)}
 #bar button,#bar nav{app-region:no-drag;-webkit-app-region:no-drag}
 #avatar{width:28px;height:28px;image-rendering:pixelated}
 #bar .name{font-weight:600;letter-spacing:.2px;white-space:nowrap}
-#tabs{display:flex;gap:2px;margin-left:8px;background:var(--panel);border-radius:9px;padding:3px}
-#tabs button{border:0;background:transparent;padding:3px 9px;border-radius:7px;color:var(--muted);font-size:13px;white-space:nowrap}
+#tabs{display:flex;gap:2px;margin-left:8px;background:var(--panel);border-radius:var(--r);padding:3px}
+#tabs button{border:0;background:transparent;padding:3px 9px;border-radius:var(--rs);color:var(--muted);font-size:13px;white-space:nowrap}
 #tabs button.on{background:var(--panel2);color:var(--text)}
 #bar .sp{flex:1}
-.ib{border:0;background:transparent;width:32px;height:30px;border-radius:7px;color:var(--muted);display:grid;place-items:center}
+.ib{border:0;background:transparent;width:32px;height:30px;border-radius:var(--rs);color:var(--muted);display:grid;place-items:center}
 .ib:hover{background:var(--panel2);color:var(--text)}
 .ib svg{width:16px;height:16px}
 
 #banner:empty{display:none}
-#banner{flex:none;padding:10px 12px;border-bottom:1px solid var(--line);background:#2d2a26;font-size:13px}
+#banner{flex:none;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
 #banner .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #banner .row + .row{margin-top:6px}
 
@@ -47,11 +103,11 @@ main{flex:1;min-height:0;position:relative}
 .scroll{flex:1;overflow-y:auto;padding:14px 14px 8px}
 
 /* buttons */
-.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 12px;font-size:13px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:var(--r);padding:5px 12px;font-size:13px}
 .btn:hover{background:var(--panel2)}
-.btn.pri{background:var(--accent);border-color:var(--accent);color:#1d1b19;font-weight:600}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .btn.pri:hover{background:var(--accent2)}
-.btn.bad{border-color:#7a3c33;color:#f1a497}
+.btn.bad{border-color:color-mix(in srgb,var(--bad) 50%,var(--line));color:var(--bad)}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.sm{padding:2px 9px;font-size:12px}
 .muted{color:var(--muted)}
@@ -62,7 +118,7 @@ main{flex:1;min-height:0;position:relative}
 #messages{display:flex;flex-direction:column;gap:14px}
 .msg{max-width:100%}
 .msg.user{align-self:flex-end;max-width:86%}
-.msg.user .bubble{background:var(--user);border-radius:14px 14px 4px 14px;padding:8px 12px;white-space:pre-wrap;word-break:break-word}
+.msg.user .bubble{background:var(--user);color:var(--user-ink,var(--text));border-radius:var(--rl) var(--rl) var(--rs) var(--rl);padding:8px 12px;white-space:pre-wrap;word-break:break-word}
 .msg.user .shot{font-size:11px;color:var(--muted);text-align:right;margin-top:3px}
 .msg.bot{display:flex;gap:9px;align-items:flex-start}
 .msg.bot canvas{width:24px;height:24px;flex:none;image-rendering:pixelated;margin-top:2px}
@@ -73,8 +129,8 @@ main{flex:1;min-height:0;position:relative}
 .md p.h{font-weight:700;margin-top:10px}
 .md .li{display:flex;gap:6px;margin:2px 0}
 .md .li > span:first-child{color:var(--muted);flex:none}
-.md code{font-family:var(--mono);font-size:12.5px;background:#1d1c1a;padding:1px 5px;border-radius:5px}
-.md pre{background:#1d1c1a;border:1px solid var(--line);border-radius:8px;padding:9px 11px;overflow-x:auto;margin:6px 0 8px}
+.md code{font-family:var(--mono);font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:var(--rs)}
+.md pre{background:var(--code);border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;overflow-x:auto;margin:6px 0 8px}
 .md pre code{background:none;padding:0;white-space:pre}
 .typing{color:var(--muted)}
 .typing::after{content:"▍";animation:blink 1s steps(1) infinite}
@@ -84,40 +140,40 @@ main{flex:1;min-height:0;position:relative}
 .note{font-size:12px;color:var(--muted);margin-top:4px}
 .err{font-size:13px;color:var(--bad);margin-top:4px}
 .srcs{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;margin-top:6px}
-.srcs a{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:0 6px;text-decoration:none;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srcs a{background:var(--panel);border:1px solid var(--line);border-radius:var(--rs);padding:0 6px;text-decoration:none;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .srcs a:hover{border-color:var(--accent)}
 .tools:empty{display:none}
 .tools{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
-.chip{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 8px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:var(--rs);padding:3px 8px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip.ok::before{content:"✓ ";color:var(--ok)}
 .chip.run::before{content:"… ";}
 .chip.no::before{content:"✕ ";color:var(--bad)}
-.confirm{border:1px solid #6b4a2f;background:#33291f;border-radius:10px;padding:10px 12px}
+.confirm{border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 9%,var(--panel));border-radius:var(--r);padding:10px 12px}
 .confirm .ct{font-weight:600;color:var(--warn);font-size:13px}
 .confirm .cd{font-size:13px;margin-top:3px}
-.confirm pre{font-family:var(--mono);font-size:12px;background:#1d1c1a;border-radius:7px;padding:7px 9px;margin:7px 0 0;white-space:pre-wrap;word-break:break-all;max-height:180px;overflow:auto}
+.confirm pre{font-family:var(--mono);font-size:12px;background:var(--code);border-radius:var(--rs);padding:7px 9px;margin:7px 0 0;white-space:pre-wrap;word-break:break-all;max-height:180px;overflow:auto}
 .confirm .cb{display:flex;gap:8px;margin-top:9px;align-items:center}
 .confirm.done{opacity:.75}
 .empty{margin:auto;text-align:center;padding:30px 10px;color:var(--muted)}
 .empty canvas{width:96px;height:96px;image-rendering:pixelated}
 .empty h2{color:var(--text);font-size:17px;margin:10px 0 4px}
 .keys{display:inline-grid;grid-template-columns:auto auto;gap:4px 12px;text-align:left;margin-top:12px;font-size:12.5px}
-kbd{font-family:var(--mono);font-size:11.5px;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+kbd{font-family:var(--mono);font-size:11.5px;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--rs);padding:0 5px}
 
 #composer{flex:none;border-top:1px solid var(--line);padding:8px 10px 10px;background:var(--bg)}
 #attach:empty{display:none}
 #attach{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:12px;color:var(--muted)}
-#attach img{height:42px;border-radius:5px;border:1px solid var(--line)}
+#attach img{height:42px;border-radius:var(--rs);border:1px solid var(--line)}
 #attach{flex-wrap:wrap}
 .clipbox{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .cliphd{display:flex;align-items:center;gap:4px;color:var(--text)}
 .clipprev{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .clipacts{display:flex;gap:5px;flex-wrap:wrap}
-.clipacts .btn{border-color:#6a5446}
+.clipacts .btn{border-color:var(--focus)}
 /* todo */
 .todo-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .todo-add input[type=text]{flex:1;min-width:150px}
-input[type=datetime-local]{background:#1f1e1c;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:2px 6px;font:inherit;font-size:12.5px;color-scheme:dark}
+input[type=datetime-local]{background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:var(--rs);padding:2px 6px;font:inherit;font-size:12.5px;color-scheme:var(--scheme)}
 .todo{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px dashed var(--line);font-size:13px}
 .todo .tx{flex:1;min-width:0;word-break:break-word}
 .todo .wh{font-size:12px;color:var(--muted);flex:none}
@@ -126,7 +182,7 @@ input[type=datetime-local]{background:#1f1e1c;color:var(--text);border:1px solid
 .todo input{accent-color:var(--accent)}
 .todo .x{border:0;background:transparent;color:var(--muted);padding:0 4px}
 .ses-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.ses{border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.ses{border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;margin-bottom:8px;background:var(--panel);display:flex;flex-direction:column;gap:4px}
 .ses-top{display:flex;align-items:center;gap:7px;font-size:13px}
 .ses-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .ses.s-run .ses-dot{background:var(--accent);animation:sesPulse 1.2s ease-in-out infinite}
@@ -139,21 +195,21 @@ input[type=datetime-local]{background:#1f1e1c;color:var(--text);border:1px solid
 @keyframes sesPulse{50%{opacity:.35}}
 .todo .x:hover{color:var(--bad)}
 #quick{display:flex;gap:6px;margin-bottom:7px;flex-wrap:wrap}
-#quick button{border:1px solid var(--line);background:transparent;border-radius:14px;padding:1px 10px;font-size:12px;color:var(--muted)}
+#quick button{border:1px solid var(--line);background:transparent;border-radius:var(--rl);padding:1px 10px;font-size:12px;color:var(--muted)}
 #quick button:hover{color:var(--text);background:var(--panel)}
-.inrow{display:flex;gap:6px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 10px}
-.inrow:focus-within{border-color:#6a5446}
+.inrow{display:flex;gap:6px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:var(--rl);padding:6px 6px 6px 10px}
+.inrow:focus-within{border-color:var(--focus);box-shadow:var(--glow-in)}
 #input{flex:1;resize:none;border:0;outline:0;background:transparent;color:var(--text);font:inherit;max-height:180px;min-height:24px;padding:3px 0}
-#send{width:32px;height:32px;border-radius:9px;border:0;background:var(--accent);color:#1d1b19;display:grid;place-items:center;flex:none}
-#send:disabled{background:#4a4640;color:#8d877c}
+#send{width:32px;height:32px;border-radius:var(--r);border:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;flex:none}
+#send:disabled{background:var(--panel2);color:var(--muted);box-shadow:none}
 #send svg,#cap svg{width:16px;height:16px}
 #cap{flex:none}
 #mic{flex:none}
 #mic svg{width:16px;height:16px}
-html.listen #mic{color:#fff;background:#c0563c;border-radius:9px;animation:sesPulse 1.2s infinite}
+html.listen #mic{color:var(--on-accent);background:var(--accent);border-radius:var(--r);animation:sesPulse 1.2s infinite}
 #ttsStop{display:none;flex:none}
 html.speak #ttsStop{display:grid}
-#vbadge{display:none;position:absolute;left:50%;bottom:calc(100% - 4px);transform:translateX(-50%);background:#fbf7f0;color:#2b2622;border-radius:10px;padding:1px 7px;font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+#vbadge{display:none;position:absolute;left:50%;bottom:calc(100% - 4px);transform:translateX(-50%);background:var(--bubble);color:var(--bubble-ink);border-radius:var(--r);padding:1px 7px;font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-s)}
 html.bar.listen #vbadge,html.bar.speak #vbadge{display:block}
 html.listen #vbadge{animation:sesPulse 1.2s infinite}
 
@@ -161,70 +217,71 @@ html.listen #vbadge{animation:sesPulse 1.2s infinite}
 .yt-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .yt-top .big{font-size:15px;font-weight:600}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--rl);padding:11px 12px}
 .card .hd{display:flex;align-items:center;gap:8px}
 .card .hd .t{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--muted)}
 .dot.done{background:var(--ok)} .dot.progress{background:var(--warn)} .dot.none{background:var(--bad)}
-.today{margin:8px 0 6px;padding:7px 9px;border-radius:8px;background:#272623;font-size:13px}
-.bar{height:6px;border-radius:4px;background:#45433d;overflow:hidden;margin-top:5px}
+.today{margin:8px 0 6px;padding:7px 9px;border-radius:var(--r);background:var(--field);font-size:13px}
+.bar{height:6px;border-radius:var(--rs);background:var(--line);overflow:hidden;margin-top:5px}
 .bar > i{display:block;height:100%;background:var(--warn)}
 .bar.done > i{background:var(--ok)}
 .sec{font-size:11.5px;color:var(--muted);margin:9px 0 3px;text-transform:none}
 .li2{display:flex;gap:8px;font-size:12.5px;padding:2px 0;align-items:baseline}
 .li2 .w{color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
 .li2 .x{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{font-size:11px;border-radius:5px;padding:0 5px;background:#45423b;color:var(--text);flex:none}
-.tag.late{background:#6b2f28}
+.tag{font-size:11px;border-radius:var(--rs);padding:0 5px;background:var(--panel2);color:var(--text);flex:none}
+.tag.late{background:color-mix(in srgb,var(--bad) 45%,var(--panel))}
 .warn{font-size:12px;color:var(--warn);margin-top:4px}
 .stats{font-size:12px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--line);padding-top:7px}
-details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:10px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;margin-top:10px}
 details > summary{cursor:pointer;font-weight:600;font-size:13px}
 details[open] > summary{margin-bottom:8px}
 ol.steps{padding-left:20px;margin:4px 0;font-size:13px}
 ol.steps li{margin:4px 0}
 .acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
 .acc:last-child{border-bottom:0}
-select,input[type=text],input[type=password]{color-scheme:dark;background:#1f1e1c;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:3px 7px;font:inherit;font-size:12.5px}
+select,input[type=text],input[type=password]{color-scheme:var(--scheme);background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:var(--rs);padding:3px 7px;font:inherit;font-size:12.5px}
 
 /* settings */
 .set h3{font-size:13px;margin:18px 0 8px;color:var(--muted);font-weight:600}
 .set h3:first-child{margin-top:0}
-.set .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.set .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
 .set .line{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:13px;flex-wrap:wrap}
 .set .line .k{min-width:110px}
 .tg{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;cursor:pointer}
 .tg input{accent-color:var(--accent)}
-.seg{display:inline-flex;background:#1f1e1c;border:1px solid var(--line);border-radius:8px;padding:2px}
-.seg button{border:0;background:transparent;border-radius:6px;padding:2px 10px;font-size:12.5px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:2px}
+.seg button{border:0;background:transparent;border-radius:var(--rs);padding:2px 10px;font-size:12.5px;color:var(--muted)}
 .seg button.on{background:var(--panel2);color:var(--text)}
-#memEdit{width:100%;min-height:160px;background:#1f1e1c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:12.5px/1.55 var(--mono);resize:vertical}
+#memEdit{width:100%;min-height:160px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:var(--r);padding:8px;font:12.5px/1.55 var(--mono);resize:vertical}
 .ok{color:var(--ok)} .bad{color:var(--bad)} .wr{color:var(--warn)}
 
 /* 투명 창: 캐릭터 모드 / 대화창 모드 */
 html.tp,html.tp body{background:transparent}
-html.tp #app{background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;height:100vh}
+html.tp #app{background:var(--bg-a);border:var(--bw) solid var(--line);border-radius:var(--rl);box-shadow:var(--frame);overflow:hidden;height:100vh}
 #petLayer{display:none;position:fixed;inset:0;user-select:none}
 html.pet #app{display:none}
 html.pet #petLayer{display:block}
 #petCv{position:absolute;width:var(--pw,72px);height:var(--ph,78px);image-rendering:pixelated;cursor:pointer;touch-action:none}
-#bubble{position:absolute;z-index:1;left:0;top:0;width:max-content;max-width:260px;word-break:keep-all;overflow-wrap:anywhere;display:none;background:#fbf7f0;color:#2b2622;border-radius:12px;
-  padding:7px 11px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}
+#bubble{position:absolute;z-index:1;left:0;top:0;width:max-content;max-width:260px;word-break:keep-all;overflow-wrap:anywhere;display:none;background:var(--bubble);color:var(--bubble-ink);border:var(--bw) solid var(--bubble-line);border-radius:var(--rl);
+  padding:7px 11px;font-size:13px;line-height:1.45;box-shadow:var(--shadow-s);cursor:pointer}
 #bubble .bb{display:flex;gap:6px;margin-top:6px}
-#bubble .bb button{border:1px solid #d9cbbd;background:#fff;color:#2b2622;border-radius:8px;padding:1px 10px;font-size:12px}
-#bubble .bb button.pri{background:#d97757;border-color:#d97757;color:#fff}
-#bubble::after{content:"";position:absolute;bottom:-7px;left:var(--tail,50%);margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fbf7f0}
+#bubble .bb button{border:1px solid var(--bubble-line);background:var(--bubble2);color:var(--bubble-ink);border-radius:var(--r);padding:1px 10px;font-size:12px}
+#bubble .bb button.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+#bubble::after{content:"";position:absolute;bottom:-7px;left:var(--tail,50%);margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:var(--bubble)}
 html.pet.talk #bubble{display:block}
 /* 채팅 바 모드: 캐릭터 옆 입력 바 하나, 답은 위로 자라남 */
-html.bar #app{background:transparent;border:0;justify-content:flex-end;position:fixed;inset:var(--bt,0px) var(--br,0px) var(--bb,0px) var(--bl,0px);height:auto}
+html.bar #app{background:transparent;border:0;box-shadow:none;justify-content:flex-end;position:fixed;inset:var(--bt,0px) var(--br,0px) var(--bb,0px) var(--bl,0px);height:auto}
 html.bar #bar,html.bar #banner,html.bar #quick,html.bar #v-yt,html.bar #v-set,html.bar #v-todo,html.bar #v-ses{display:none}
 html.bar main{flex:0 0 auto}
 html.bar #v-chat{position:static;display:flex}
-html.bar #chatScroll{display:none;flex:none;margin:0 0 6px calc(var(--pw,72px) + 6px + var(--fanpad,0px));background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+html.bar #chatScroll{display:none;flex:none;margin:0 0 6px calc(var(--pw,72px) + 6px + var(--fanpad,0px));background:var(--bg-a);border:var(--bw) solid var(--line);border-radius:var(--rl);box-shadow:var(--shadow-m);padding:10px 12px}
 html.bar #chatScroll.has{display:block}
 html.bar #composer{margin-left:calc(var(--pw,72px) + 6px + var(--fanpad,0px));border:0;background:transparent;padding:0 0 8px}
-html.bar .inrow{box-shadow:0 3px 12px rgba(0,0,0,.45);border-color:#5a4a40}
-html.bar #attach{background:var(--bg);border-radius:9px;padding:5px 8px;border:1px solid var(--line)}
+html.bar .inrow{box-shadow:var(--shadow-m);border-color:var(--focus);background:var(--panel-a)}
+html.bar .inrow:focus-within{box-shadow:var(--shadow-m),var(--glow-in)}
+html.bar #attach{background:var(--bg-a);border-radius:var(--r);padding:5px 8px;border:1px solid var(--line)}
 html.bar #petLayer{display:block;inset:auto;left:calc(var(--bl,0px) + var(--fanpad,0px));bottom:var(--bb,0px);width:var(--pw,72px);height:var(--ph,78px)}
 html.bar #petCv{left:0!important;top:0!important}
 html.bar.barL #petLayer{left:auto;right:calc(var(--br,0px) + var(--fanpad,0px))}
@@ -233,24 +290,24 @@ html.bar.barL #composer{margin-left:0;margin-right:calc(var(--pw,72px) + 6px + v
 /* 부채꼴 메뉴 (채팅 바에서 캐릭터를 꾹 누르면 캐릭터에서 펼쳐짐) */
 #wheel{position:fixed;display:none;left:0;right:0;bottom:0;z-index:8;user-select:none;touch-action:none}
 #wheel.on{display:block}
-#wheel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 16px rgba(0,0,0,.5))}
+#wheel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:var(--wh-shadow)}
 #wheel .fan{transform-box:view-box;animation:fanIn .12s ease-out}
 @keyframes fanIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#wheel .fan{animation:none}}
-#wheel .seg{fill:rgba(18,20,26,.94);stroke:rgba(214,190,150,.3);stroke-width:1}
-#wheel .seg.hot{fill:rgba(70,46,34,.97);stroke:var(--accent);stroke-width:1.5}
-#wheel .rib{stroke:rgba(214,190,150,.22);stroke-width:1}
+#wheel .seg{fill:var(--wh-bg);stroke:var(--wh-line);stroke-width:var(--wh-sw)}
+#wheel .seg.hot{fill:var(--wh-hot);stroke:var(--accent);stroke-width:1.5}
+#wheel .rib{stroke:var(--wh-line);stroke-width:1}
 #wheel .edge{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round}
-#wheel .ib{fill:rgba(255,255,255,.06);stroke:rgba(214,190,150,.25);stroke-width:1}
-#wheel .ico.hot .ib{fill:rgba(217,119,87,.25);stroke:var(--accent)}
-#wheel .ico path,#wheel .ico circle.l,#wheel .ico rect.l,#wheel .ico line{fill:none;stroke:#e9dfcf;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#wheel .ico.hot path,#wheel .ico.hot circle.l,#wheel .ico.hot rect.l,#wheel .ico.hot line{stroke:#ffd2bf}
+#wheel .ib{fill:var(--wh-ib);stroke:var(--wh-line);stroke-width:1}
+#wheel .ico.hot .ib{fill:color-mix(in srgb,var(--accent) 28%,transparent);stroke:var(--accent)}
+#wheel .ico path,#wheel .ico circle.l,#wheel .ico rect.l,#wheel .ico line{fill:none;stroke:var(--wh-ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#wheel .ico.hot path,#wheel .ico.hot circle.l,#wheel .ico.hot rect.l,#wheel .ico.hot line{stroke:var(--wh-ink-hot)}
 #wheel .ico.onx path,#wheel .ico.onx circle.l{stroke:var(--accent2)}
-#wheel .lab{position:absolute;transform:translate(-50%,-50%);font-size:12px;color:#f3e6d6;white-space:nowrap;pointer-events:none;
-  background:rgba(20,22,27,.92);border:1px solid var(--accent);padding:2px 8px;border-radius:8px}
+#wheel .lab{position:absolute;transform:translate(-50%,-50%);font-size:12px;color:var(--wh-ink);white-space:nowrap;pointer-events:none;
+  background:var(--wh-bg);border:1px solid var(--accent);padding:2px 8px;border-radius:var(--r)}
 #wheel .lab:empty{display:none}
-#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#47443e;color:var(--text);
-  padding:7px 14px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:9}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--panel2);border:var(--bw) solid var(--line);box-shadow:var(--shadow-s);color:var(--text);
+  padding:7px 14px;border-radius:var(--r);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:9}
 html.bar #toast{left:calc(var(--bl,0px) + (100% - var(--bl,0px) - var(--br,0px)) / 2 + var(--fanpad,0px) / 2);bottom:calc(86px + var(--bb,0px))}
 html.bar.barL #toast{left:calc(var(--bl,0px) + (100% - var(--bl,0px) - var(--br,0px)) / 2 - var(--fanpad,0px) / 2)}
 #toast.on{opacity:1}
@@ -261,6 +318,252 @@ html.bar.barL #toast{left:calc(var(--bl,0px) + (100% - var(--bl,0px) - var(--br,
 .gate h2{margin:10px 0 6px;font-size:18px}
 .gate ul{text-align:left;font-size:13px;padding-left:18px;color:var(--muted)}
 .gate ul b{color:var(--text);font-weight:600}
+
+html[data-theme=aurora]{
+  --bg:#15122b; --panel:#1e1a3a; --panel2:#2b2652; --line:#39336a; --edge:rgba(255,255,255,.16); --text:#f4f1ff; --muted:#aaa4d1;
+  --accent:#ff7ab6; --accent2:#ffa6cd; --on-accent:#1b0f24; --ok:#6ee7b7; --warn:#fcd34d; --bad:#ff8a80; --user:rgba(255,122,182,.2);
+  --code:rgba(0,0,0,.3); --field:rgba(0,0,0,.25); --focus:#b48cff; --thumb:rgba(255,255,255,.2);
+  --bg-a:rgba(21,18,43,.8); --panel-a:rgba(30,26,58,.72);
+  --bubble:#fff; --bubble2:#f6f0ff; --bubble-ink:#1e1a3a; --bubble-line:#e4d9ff;
+  --shadow-s:0 4px 16px rgba(10,5,30,.4); --shadow-m:0 10px 32px rgba(10,5,30,.45),inset 0 1px 0 rgba(255,255,255,.1);
+  --glow-in:0 0 0 1px rgba(180,140,255,.55),0 0 20px rgba(255,122,182,.3); --glow-send:0 0 16px rgba(255,122,182,.5);
+  --wh-bg:rgba(30,24,60,.86); --wh-hot:rgba(150,70,130,.92); --wh-line:rgba(255,255,255,.22); --wh-ib:rgba(255,255,255,.08); --wh-ink:#f4f1ff; --wh-ink-hot:#fff;
+  --wh-shadow:drop-shadow(0 8px 20px rgba(0,0,0,.45)) drop-shadow(0 0 14px rgba(255,122,182,.25));
+  --m1:radial-gradient(42% 60% at 12% 18%,rgba(255,122,182,.42),transparent 70%); --m2:radial-gradient(46% 58% at 88% 26%,rgba(118,132,255,.42),transparent 70%); --m3:radial-gradient(55% 60% at 50% 105%,rgba(72,214,196,.34),transparent 70%); --m4:radial-gradient(38% 46% at 70% 75%,rgba(255,196,110,.22),transparent 70%);
+  --rs:8px; --r:12px; --rl:18px;
+}
+html[data-theme=neon]{
+  --bg:#07080d; --panel:#0f1119; --panel2:#181b29; --line:#262a3e; --edge:#3ef0ff; --text:#eaf8ff; --muted:#8a93ae;
+  --accent:#ff4fd8; --accent2:#ff8de8; --on-accent:#16041a; --ok:#3dffb0; --warn:#ffe14f; --bad:#ff5c7a; --user:#1c1534;
+  --code:#05060a; --field:#05060a; --focus:#3ef0ff; --thumb:#262a3e;
+  --bg-a:rgba(7,8,13,.92); --panel-a:rgba(15,17,25,.92);
+  --bubble:#0d0f18; --bubble2:#181b29; --bubble-ink:#eaf8ff; --bubble-line:#3ef0ff;
+  --shadow-s:0 0 0 1px rgba(62,240,255,.4),0 0 14px rgba(62,240,255,.35); --shadow-m:0 0 0 1px rgba(62,240,255,.45),0 0 18px rgba(62,240,255,.32),0 0 44px rgba(255,79,216,.16);
+  --frame:inset 0 0 18px rgba(62,240,255,.06);
+  --glow-in:0 0 0 1px #3ef0ff,0 0 22px rgba(62,240,255,.45); --glow-send:0 0 10px #ff4fd8,0 0 26px rgba(255,79,216,.55);
+  --wh-bg:rgba(8,10,16,.94); --wh-hot:rgba(90,20,80,.95); --wh-line:rgba(62,240,255,.55); --wh-ib:rgba(62,240,255,.06); --wh-ink:#eaf8ff; --wh-ink-hot:#ffb3f0;
+  --wh-shadow:drop-shadow(0 0 8px rgba(62,240,255,.45)) drop-shadow(0 0 22px rgba(255,79,216,.25));
+  --rs:4px; --r:6px; --rl:8px;
+}
+html[data-theme=pop]{
+  --scheme:light;
+  --bg:#ffffff; --panel:#f4f4f4; --panel2:#ececec; --line:#d9d9d9; --edge:#111; --text:#111; --muted:#555;
+  --accent:#1f5eff; --accent2:#0b3fd0; --on-accent:#fff; --ok:#0a8f3c; --warn:#a86e00; --bad:#e4002b; --user:#ffe14a; --user-ink:#111;
+  --code:#f4f4f4; --field:#fff; --focus:#ff3b30; --thumb:#bbb;
+  --bubble:#ffe14a; --bubble2:#fff; --bubble-ink:#111; --bubble-line:#111;
+  --shadow-s:3px 3px 0 #111; --shadow-m:5px 5px 0 #111; --frame:none;
+  --glow-in:0 0 0 3px rgba(255,59,48,.25); --glow-send:2px 2px 0 #111;
+  --wh-bg:#fff; --wh-hot:#ffe14a; --wh-line:#111; --wh-ib:#fff; --wh-ink:#111; --wh-ink-hot:#111; --wh-sw:2; --wh-shadow:drop-shadow(4px 4px 0 #111);
+  --rs:6px; --r:10px; --rl:14px; --bw:2px;
+}
+
+html[data-theme=sunset]{
+  --bg:#24131a; --panel:#2f1a22; --panel2:#40232d; --line:#55303b; --edge:rgba(255,200,170,.22); --text:#fff1e8; --muted:#d0a99a;
+  --accent:#ff8a4c; --accent2:#ffb27d; --on-accent:#2a0f10; --ok:#8fe0a0; --warn:#ffd166; --bad:#ff6b81; --user:rgba(255,138,76,.18);
+  --code:rgba(0,0,0,.3); --field:rgba(0,0,0,.25); --focus:#ff9e6e; --thumb:rgba(255,255,255,.2);
+  --bg-a:rgba(36,19,26,.84); --panel-a:rgba(47,26,34,.8);
+  --bubble:#fff6ee; --bubble2:#fff; --bubble-ink:#3a1c22; --bubble-line:#ffd9c2;
+  --shadow-s:0 4px 16px rgba(30,5,10,.4); --shadow-m:0 10px 30px rgba(30,5,10,.45),0 0 26px rgba(255,138,76,.12);
+  --glow-in:0 0 0 1px rgba(255,158,110,.6),0 0 20px rgba(255,138,76,.35); --glow-send:0 0 16px rgba(255,138,76,.55);
+  --wh-bg:rgba(44,22,30,.9); --wh-hot:rgba(170,70,50,.92); --wh-line:rgba(255,200,170,.3); --wh-ib:rgba(255,255,255,.07); --wh-ink:#fff1e8; --wh-ink-hot:#fff;
+  --wh-shadow:drop-shadow(0 8px 20px rgba(0,0,0,.45)) drop-shadow(0 0 14px rgba(255,138,76,.25));
+  --m1:radial-gradient(48% 62% at 10% 100%,rgba(255,94,98,.4),transparent 70%); --m2:radial-gradient(50% 60% at 90% 90%,rgba(255,170,70,.38),transparent 70%); --m3:radial-gradient(60% 50% at 50% 0%,rgba(140,70,160,.35),transparent 70%); --m4:radial-gradient(30% 40% at 70% 40%,rgba(255,214,140,.18),transparent 70%);
+  --rim1:rgba(255,220,200,.08); --rim2:rgba(255,226,190,.7); --rim3:rgba(255,120,90,.4); --refr:.1;
+  --rs:8px; --r:12px; --rl:16px;
+}
+html[data-theme=ocean]{
+  --bg:#06182a; --panel:#0b2238; --panel2:#11304d; --line:#1b4063; --edge:rgba(140,220,255,.2); --text:#e6f6ff; --muted:#8fb3c9;
+  --accent:#43d1e8; --accent2:#8ae6f5; --on-accent:#03141f; --ok:#6fe3b0; --warn:#ffd27a; --bad:#ff8a8a; --user:rgba(67,209,232,.16);
+  --code:rgba(0,0,0,.32); --field:rgba(0,0,0,.26); --focus:#43d1e8; --thumb:rgba(255,255,255,.18);
+  --bg-a:rgba(6,24,42,.8); --panel-a:rgba(11,34,56,.78);
+  --bubble:#effbff; --bubble2:#fff; --bubble-ink:#062035; --bubble-line:#bfeaf5;
+  --shadow-s:0 4px 16px rgba(0,8,20,.45); --shadow-m:0 10px 32px rgba(0,8,20,.5),inset 0 1px 0 rgba(255,255,255,.08);
+  --glow-in:0 0 0 1px rgba(67,209,232,.55),0 0 20px rgba(67,209,232,.3); --glow-send:0 0 16px rgba(67,209,232,.5);
+  --wh-bg:rgba(8,30,50,.88); --wh-hot:rgba(20,100,130,.92); --wh-line:rgba(140,220,255,.28); --wh-ib:rgba(255,255,255,.07); --wh-ink:#e6f6ff; --wh-ink-hot:#fff;
+  --wh-shadow:drop-shadow(0 8px 20px rgba(0,0,0,.5)) drop-shadow(0 0 14px rgba(67,209,232,.22));
+  --m1:radial-gradient(50% 60% at 15% 85%,rgba(30,140,200,.42),transparent 70%); --m2:radial-gradient(45% 55% at 85% 20%,rgba(40,200,190,.32),transparent 70%); --m3:radial-gradient(55% 50% at 50% 0%,rgba(120,220,255,.2),transparent 70%); --m4:radial-gradient(40% 50% at 70% 80%,rgba(20,60,160,.4),transparent 70%);
+  --rs:8px; --r:12px; --rl:18px;
+}
+html[data-theme=sakura]{
+  --scheme:light;
+  --bg:#fff7fa; --panel:#fdebf1; --panel2:#f8dbe5; --line:#f0d0dc; --edge:rgba(214,120,150,.3); --text:#3b2530; --muted:#8c6a78;
+  --accent:#e0679a; --accent2:#c14d80; --on-accent:#fff; --ok:#3f9a5c; --warn:#b37b0e; --bad:#cc3d55; --user:#fbe0ea;
+  --code:#fbeff3; --field:#fff; --focus:#eba3c2; --thumb:#ebc6d4;
+  --bg-a:rgba(255,247,250,.9); --panel-a:rgba(253,235,241,.88);
+  --bubble:#fff; --bubble2:#fff5f8; --bubble-ink:#3b2530; --bubble-line:#f3cfdc;
+  --shadow-s:0 3px 12px rgba(160,60,100,.16); --shadow-m:0 10px 28px rgba(160,60,100,.18),inset 0 1px 0 rgba(255,255,255,.8);
+  --glow-in:0 0 0 3px rgba(224,103,154,.2),0 0 18px rgba(224,103,154,.18); --glow-send:0 0 14px rgba(224,103,154,.4);
+  --wh-bg:rgba(255,248,251,.95); --wh-hot:#fbd6e4; --wh-line:rgba(193,77,128,.28); --wh-ib:rgba(224,103,154,.06); --wh-ink:#4a2b38; --wh-ink-hot:#c14d80;
+  --wh-shadow:drop-shadow(0 6px 18px rgba(160,60,100,.25));
+  --m1:radial-gradient(45% 60% at 10% 10%,rgba(255,190,214,.55),transparent 70%); --m2:radial-gradient(45% 55% at 90% 30%,rgba(255,224,236,.7),transparent 70%); --m3:radial-gradient(55% 55% at 50% 100%,rgba(250,200,220,.45),transparent 70%); --m4:radial-gradient(30% 40% at 75% 75%,rgba(255,236,200,.4),transparent 70%);
+  --refr:.6;
+  --rs:8px; --r:12px; --rl:18px;
+}
+html[data-theme=terminal]{
+  --font:"Cascadia Mono",Consolas,"D2Coding","Malgun Gothic",ui-monospace,monospace; --fs:13px;
+  --bg:#030a06; --panel:#07140c; --panel2:#0c2014; --line:#14381f; --edge:#39ff88; --text:#b6ffd2; --muted:#4fae78;
+  --accent:#39ff88; --accent2:#9dffc4; --on-accent:#04140a; --ok:#39ff88; --warn:#e6ff5c; --bad:#ff5f5f; --user:#0c2014; --user-ink:#d6ffe6;
+  --code:#010603; --field:#010603; --focus:#39ff88; --thumb:#14381f;
+  --bg-a:rgba(3,10,6,.94); --panel-a:rgba(7,20,12,.94);
+  --bubble:#03100a; --bubble2:#0c2014; --bubble-ink:#b6ffd2; --bubble-line:#39ff88;
+  --shadow-s:0 0 0 1px rgba(57,255,136,.4),0 0 12px rgba(57,255,136,.3); --shadow-m:0 0 0 1px rgba(57,255,136,.45),0 0 20px rgba(57,255,136,.25);
+  --frame:inset 0 0 22px rgba(57,255,136,.06);
+  --glow-in:0 0 0 1px #39ff88,0 0 18px rgba(57,255,136,.4); --glow-send:0 0 12px rgba(57,255,136,.6);
+  --wh-bg:rgba(3,12,7,.95); --wh-hot:rgba(20,80,40,.95); --wh-line:rgba(57,255,136,.5); --wh-ib:rgba(57,255,136,.06); --wh-ink:#b6ffd2; --wh-ink-hot:#eafff2;
+  --wh-shadow:drop-shadow(0 0 10px rgba(57,255,136,.35));
+  --scan-c:rgba(57,255,136,.06); --band-c:rgba(57,255,136,.09); --g1:#39ff88; --g2:#ff5f5f;
+  --rs:0px; --r:2px; --rl:3px;
+}
+html[data-theme=holo]{
+  --bg:#12131c; --panel:#1b1d2a; --panel2:#262939; --line:#33374c; --edge:rgba(255,255,255,.2); --text:#f2f4ff; --muted:#a7abc4;
+  --accent:#b69cff; --accent2:#d6c8ff; --on-accent:#140d24; --ok:#8ff0c8; --warn:#ffe08a; --bad:#ff9db0; --user:rgba(182,156,255,.18);
+  --code:rgba(0,0,0,.3); --field:rgba(0,0,0,.25); --focus:#9fe8ff; --thumb:rgba(255,255,255,.2);
+  --bg-a:rgba(18,19,28,.8); --panel-a:rgba(27,29,42,.78);
+  --bubble:#f7f6ff; --bubble2:#fff; --bubble-ink:#1b1d2a; --bubble-line:#e2dcff;
+  --shadow-s:0 4px 16px rgba(0,0,0,.35); --shadow-m:0 10px 30px rgba(0,0,0,.4),0 0 24px rgba(159,232,255,.1);
+  --glow-in:0 0 0 1px rgba(159,232,255,.55),0 0 20px rgba(214,168,255,.35); --glow-send:0 0 16px rgba(182,156,255,.55);
+  --wh-bg:rgba(24,25,38,.86); --wh-hot:rgba(90,80,150,.92); --wh-line:rgba(255,255,255,.24); --wh-ib:rgba(255,255,255,.08); --wh-ink:#f2f4ff; --wh-ink-hot:#fff;
+  --wh-shadow:drop-shadow(0 8px 20px rgba(0,0,0,.45)) drop-shadow(0 0 12px rgba(182,156,255,.25));
+  --m1:radial-gradient(40% 55% at 10% 15%,rgba(159,232,255,.26),transparent 70%); --m2:radial-gradient(40% 55% at 90% 20%,rgba(255,195,225,.24),transparent 70%); --m3:radial-gradient(50% 55% at 40% 100%,rgba(184,255,217,.2),transparent 70%); --m4:radial-gradient(35% 45% at 75% 70%,rgba(214,168,255,.26),transparent 70%);
+  --rim1:rgba(255,255,255,.08); --rim2:rgba(159,232,255,.75); --rim3:rgba(255,170,220,.6);
+  --scan-c:rgba(255,255,255,.035); --g1:#ffa8dc; --g2:#9fe8ff;
+  --rs:8px; --r:12px; --rl:16px;
+}
+
+/* ---- 테마 공통 다듬기 ---- */
+html.tp #app,html.bar #chatScroll,html.bar .inrow,#bubble{border-color:var(--edge)}
+#send{box-shadow:var(--glow-send);transition:transform .12s,filter .12s}
+#send:not(:disabled):hover{filter:brightness(1.08)}
+#send:not(:disabled):active{transform:scale(.94)}
+.btn,.seg button,#tabs button,.ib,#quick button{transition:background-color .12s,color .12s,border-color .12s}
+#tabs button.on{box-shadow:var(--shadow-s)}
+.msg.bot .body{min-width:0}
+.ses,.card,details,.set .box{box-shadow:var(--frame)}
+html[data-theme=day] .md a,html[data-theme=day] a{color:var(--accent2)}
+/* 도트: 네모난 2px 테두리, 딱딱한 그림자, 눌리면 한 칸 들어감 */
+html[data-theme=pixel] .btn,html[data-theme=pixel] .inrow,html[data-theme=pixel] #quick button,html[data-theme=pixel] .chip,html[data-theme=pixel] .seg,html[data-theme=pixel] select,html[data-theme=pixel] input[type=text],html[data-theme=pixel] input[type=password],html[data-theme=pixel] .card,html[data-theme=pixel] .ses,html[data-theme=pixel] .set .box,html[data-theme=pixel] details,html[data-theme=pixel] .confirm,html[data-theme=pixel] .md pre{border-width:2px}
+html[data-theme=pixel] .btn{box-shadow:2px 2px 0 rgba(0,0,0,.45)}
+html[data-theme=pixel] .btn:active,html[data-theme=pixel] #send:active{transform:translate(2px,2px);box-shadow:none}
+html[data-theme=pixel] #send{box-shadow:2px 2px 0 rgba(0,0,0,.5)}
+html[data-theme=pixel] #tabs{border:2px solid var(--line)}
+html[data-theme=pixel] #tabs button.on{background:var(--accent);color:var(--on-accent);box-shadow:none}
+html[data-theme=pixel] .msg.user .bubble{border:2px solid var(--line)}
+html[data-theme=pixel] .ses-dot,html[data-theme=pixel] .dot{border-radius:0}
+html[data-theme=pixel] #bubble::after{border-width:8px 8px 0;margin-left:-8px;bottom:-8px;filter:drop-shadow(0 2px 0 var(--bubble-line))}
+html[data-theme=pixel] ::-webkit-scrollbar-thumb{border-radius:0}
+html[data-theme=pixel] #bar .name,html[data-theme=pixel] .set h3{letter-spacing:0}
+html[data-theme=pixel] .md p.h{color:var(--accent)}
+
+/* ---- 이펙트: 말풍선·채팅 바·메뉴가 열릴 때 (저사양에선 꺼짐) ---- */
+@keyframes bubIn{0%{opacity:0;transform:translateY(6px) scale(.92)}70%{opacity:1;transform:translateY(-1px) scale(1.02)}100%{transform:none}}
+@keyframes barIn{0%{opacity:0;transform:translateX(calc(var(--bar-from,-1) * 14px)) scaleX(.96)}100%{opacity:1;transform:none}}
+@keyframes ansIn{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+@keyframes glowOnce{0%{box-shadow:var(--shadow-m),0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}35%{box-shadow:var(--shadow-m),0 0 22px 2px color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:var(--shadow-m),0 0 0 0 transparent}}
+@keyframes icoIn{0%{opacity:0}100%{opacity:1}}
+@keyframes spk{0%{opacity:0;transform:scale(.2)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.4) translateY(-6px)}}
+html.fxa.pet.talk #bubble{animation:bubIn .22s ease-out;transform-origin:var(--tail,50%) 110%}
+html.fxa.bar #composer .inrow{animation:barIn .2s ease-out,glowOnce .7s ease-out .05s}
+html.bar #composer .inrow{transform-origin:left center}
+html.bar.barL #composer .inrow{--bar-from:1;transform-origin:right center}
+html.fxa.bar #chatScroll.has{animation:ansIn .18s ease-out}
+html.fxa #wheel .ico{animation:icoIn .16s ease-out both;animation-delay:calc(var(--i,0) * 28ms)}
+#wheel .spk{fill:var(--accent2);transform-box:fill-box;transform-origin:center;animation:spk .55s ease-out both;animation-delay:calc(var(--d,0) * 1ms)}
+html[data-theme=pixel] #bubble,html[data-theme=pixel] .inrow,html[data-theme=pixel] #wheel .spk{animation-timing-function:steps(4,end)!important}
+html[data-theme=day] #wheel .spk{fill:var(--accent)}
+@media (prefers-reduced-motion:reduce){html.pet.talk #bubble,html.bar #composer .inrow,html.bar #chatScroll.has,#wheel .ico,#wheel .spk{animation:none}}
+
+/* ---- 표면 효과 (v26): 테마마다 골라 켜는 조각들. JS(Theme.apply)가 html 에 클래스로 붙임 ----
+   surf: 큰 창·채팅 바 답 칸·입력칸 바탕을 층으로 쌓음 (알갱이 / 굴절 빛 / 메시 4개 / 스캔라인 / 바탕색 / 테두리)
+   fx-grain 젖빛 유리 알갱이, fx-refr 비스듬한 굴절 빛, fx-mesh 흐르는 메시 그라데이션(유동 블롭), fx-rim 테두리를 도는 반사광,
+   fx-blur 반투명 블러, fx-liquid 일렁이는 리퀴드 왜곡, fx-scan 홀로그램 스캔라인, fx-band 지나가는 빛 띠, fx-glitch 열릴 때 글리치, fx-tilt 마우스 쪽 기울기(입체·시차) */
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes rim{to{--ang:360deg}}
+@keyframes blobs{0%{background-position:0 0,0 0,0% 0%,100% 0%,50% 100%,80% 80%,0 0,0 0,0 0}50%{background-position:0 0,0 0,40% 30%,60% 40%,30% 60%,40% 50%,0 0,0 0,0 0}100%{background-position:0 0,0 0,80% 10%,20% 30%,70% 80%,10% 30%,0 0,0 0,0 0}}
+@keyframes band{0%{transform:translateY(-120%)}100%{transform:translateY(420%)}}
+@keyframes glitch{0%{clip-path:inset(0 0 0 0);transform:none;text-shadow:none}15%{clip-path:inset(12% 0 58% 0);transform:translateX(-4px);text-shadow:2px 0 var(--g1,#ff4fd8),-2px 0 var(--g2,#3ef0ff)}30%{clip-path:inset(62% 0 8% 0);transform:translateX(4px)}45%{clip-path:inset(30% 0 40% 0);transform:translateX(-2px);text-shadow:-2px 0 var(--g1,#ff4fd8),2px 0 var(--g2,#3ef0ff)}60%{clip-path:inset(0 0 0 0);transform:translateX(1px)}100%{clip-path:inset(0 0 0 0);transform:none;text-shadow:none}}
+@keyframes kinPop{0%{opacity:0;transform:translateY(.6em) scale(.4) rotate(-12deg)}60%{opacity:1;transform:translateY(-.15em) scale(1.15)}100%{opacity:1;transform:none}}
+@keyframes kinFlick{0%,30%{opacity:0}35%{opacity:1}45%{opacity:.2}55%,100%{opacity:1}}
+@keyframes kinRise{0%{opacity:0;transform:translateY(.4em);filter:blur(3px)}100%{opacity:1;transform:none;filter:none}}
+html.tp:not(.bar):not(.pet) #app{position:relative;isolation:isolate}
+html.tp:not(.bar) #composer{background:transparent}
+html.bar .inrow{position:relative;isolation:isolate}
+html.fx-grain{--L1:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+html.fx-refr{--L2:linear-gradient(135deg,rgba(255,255,255,var(--refr,.13)),rgba(255,255,255,0) 32%,rgba(255,255,255,0) 68%,color-mix(in srgb,var(--accent) 12%,transparent))}
+html.fx-mesh{--L3:var(--m1);--L4:var(--m2);--L5:var(--m3);--L6:var(--m4);--A-mesh:blobs 22s ease-in-out infinite alternate}
+html.fx-scan{--L7:repeating-linear-gradient(0deg,var(--scan-c,rgba(62,240,255,.045)) 0 1px,transparent 1px 3px)}
+html.fx-rim{--L9:conic-gradient(from var(--ang),var(--rim1,rgba(255,255,255,.1)),var(--rim2,rgba(255,255,255,.65)) 8%,var(--rim1,rgba(255,255,255,.1)) 18%,var(--rim3,rgba(143,180,255,.35)) 50%,var(--rim1,rgba(255,255,255,.1)) 62%,var(--rim1,rgba(255,255,255,.1)));--A-rim:rim 9s linear infinite}
+html.fxa{--A-open:barIn .2s ease-out}
+html.fxa.fx-glitch{--A-open:glitch .32s steps(2,end)}
+html.surf.tp:not(.bar):not(.pet) #app,html.surf.bar #chatScroll.has,html.surf.bar .inrow{
+  border:var(--bw) solid transparent;
+  background-image:var(--L1,none),var(--L2,none),var(--L3,none),var(--L4,none),var(--L5,none),var(--L6,none),var(--L7,none),linear-gradient(var(--bg-a),var(--bg-a)),var(--L9,linear-gradient(var(--edge),var(--edge)));
+  background-size:auto,auto,190% 190%,170% 170%,200% 200%,180% 180%,auto,auto,auto;
+  background-clip:padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,border-box;
+  background-origin:padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,border-box;
+  background-repeat:repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat,repeat,no-repeat,no-repeat;
+  animation:var(--A-mesh,none),var(--A-rim,none)}
+html.surf.bar .inrow{animation:var(--A-open,none),var(--A-mesh,none),var(--A-rim,none)}
+html.surf.bar .inrow:focus-within{box-shadow:var(--shadow-m),var(--glow-in)}
+html.fx-blur.tp:not(.bar):not(.pet) #app,html.fx-blur.bar #chatScroll.has,html.fx-blur.bar .inrow{backdrop-filter:blur(18px) saturate(1.4)}
+html.fxa.fx-glitch.pet.talk #bubble{animation:glitch .36s steps(2,end)}
+/* 리퀴드: 메시 색을 일렁이게 (큰 창·입력칸 뒤) */
+html.fx-liquid.tp:not(.bar):not(.pet) #app::before,html.fx-liquid.bar .inrow::before{content:"";position:absolute;inset:-30px;z-index:-1;pointer-events:none;background:var(--m1),var(--m2),var(--m3),var(--m4);filter:url(#fxLiquid) blur(5px);opacity:.8}
+html.fx-liquid.bar .inrow{overflow:hidden}
+html.fx-liquid.bar .inrow::before{opacity:.45}
+/* 지나가는 빛 띠 */
+html.fx-band.tp:not(.bar):not(.pet) #app,html.fx-band.bar .inrow{overflow:hidden}
+html.fx-band.tp:not(.bar):not(.pet) #app::after,html.fx-band.bar .inrow::after{content:"";position:absolute;left:0;right:0;top:0;height:28%;z-index:5;pointer-events:none;background:linear-gradient(180deg,transparent,var(--band-c,rgba(62,240,255,.08)),transparent);animation:band 6s linear infinite}
+/* 입체·시차 */
+html.fx-tilt.bar .inrow,html.fx-tilt.bar #chatScroll.has,html.fx-tilt.pet #bubble{
+  transform:perspective(900px) rotateX(calc(var(--ty,0) * -3deg)) rotateY(calc(var(--tx,0) * 3deg));
+  box-shadow:calc(5px - var(--tx,0) * 3px) calc(5px - var(--ty,0) * 3px) 0 var(--hard,#111);transition:transform .15s ease-out,box-shadow .15s ease-out}
+html.fx-tilt.bar .inrow:focus-within{box-shadow:calc(5px - var(--tx,0) * 3px) calc(5px - var(--ty,0) * 3px) 0 var(--hard,#111),var(--glow-in)}
+/* 키네틱 글자: 말풍선 글자가 하나씩 */
+#bubble .kw{display:inline-block;white-space:nowrap}
+#bubble .kc{display:inline-block;animation-delay:calc(var(--k,0) * 16ms);animation-fill-mode:both}
+html.kin-pop #bubble .kc{animation-name:kinPop;animation-duration:.38s;animation-timing-function:cubic-bezier(.3,1.5,.5,1)}
+html.kin-flick #bubble .kc{animation-name:kinFlick;animation-duration:.45s;animation-timing-function:steps(1,end)}
+html.kin-rise #bubble .kc{animation-name:kinRise;animation-duration:.35s;animation-timing-function:ease-out}
+
+/* 테마 고유 다듬기 */
+html[data-theme=glass]{--rim3:rgba(143,180,255,.35)}
+html[data-theme=neon] #bar .name,html[data-theme=neon] .md p.h,html[data-theme=neon] .set h3{text-shadow:0 0 8px rgba(62,240,255,.6);color:#bff9ff}
+html[data-theme=neon] #tabs button.on{color:#3ef0ff;text-shadow:0 0 8px rgba(62,240,255,.7)}
+html[data-theme=neon] #bubble,html[data-theme=terminal] #bubble{box-shadow:var(--shadow-m)}
+html[data-theme=neon] #bubble::after{filter:drop-shadow(0 2px 0 #3ef0ff)}
+html[data-theme=terminal] #bubble::after{filter:drop-shadow(0 2px 0 #39ff88)}
+html[data-theme=terminal] body,html[data-theme=terminal] .md,html[data-theme=terminal] #bubble,html[data-theme=terminal] #input{text-shadow:0 0 6px rgba(57,255,136,.35)}
+html[data-theme=terminal] #input::placeholder{color:#2c8f57}
+html[data-theme=terminal] .md p.h,html[data-theme=terminal] .set h3,html[data-theme=terminal] #bar .name{color:#9dffc4}
+html[data-theme=terminal] #tabs button.on{background:#39ff88;color:#04140a;text-shadow:none}
+html[data-theme=pop] .btn,html[data-theme=pop] .inrow,html[data-theme=pop] #quick button,html[data-theme=pop] .seg,html[data-theme=pop] .card,html[data-theme=pop] .ses,html[data-theme=pop] .set .box,html[data-theme=pop] details,html[data-theme=pop] .confirm,html[data-theme=pop] .msg.user .bubble,html[data-theme=pop] #tabs{border:2px solid #111}
+html[data-theme=pop] .btn{box-shadow:2px 2px 0 #111;font-weight:600}
+html[data-theme=pop] .btn:active,html[data-theme=pop] #send:active{transform:translate(2px,2px);box-shadow:none}
+html[data-theme=pop] #send{border:2px solid #111}
+html[data-theme=pop] #tabs button.on{background:#ffe14a;color:#111;box-shadow:none;font-weight:700}
+html[data-theme=pop] #bar{border-bottom:2px solid #111}
+html[data-theme=pop] #composer{border-top:2px solid #111}
+html[data-theme=pop] .md p.h{background:#ffe14a;display:inline-block;padding:0 4px}
+html[data-theme=pop] #bubble{font-weight:600}
+html[data-theme=pop] #wheel .lab{border:2px solid #111;box-shadow:2px 2px 0 #111;font-weight:600}
+html[data-theme=holo] #bar .name,html[data-theme=holo] .set h3{background:linear-gradient(90deg,#9fe8ff,#d9a8ff,#ffc3e1,#b8ffd9);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---- 저사양 모드: 움직임·그림자·빛·반투명 끄기 ---- */
+html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important}
+html.lite{--shadow-s:none;--shadow-m:none;--frame:none;--glow-in:none;--glow-send:none;--wh-shadow:none;--blur:none;--bg-a:var(--bg);--panel-a:var(--panel)}
+html.lite *{backdrop-filter:none!important}
+html.lite #wheel .spk{display:none}
+html.lite #wheel .fan{animation:none}
+
+/* 설정 → 모양: 테마 고르기 */
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px}
+.th{border:2px solid var(--line);background:var(--panel);border-radius:var(--r);padding:0;overflow:hidden;text-align:left;color:var(--text)}
+.th.on{border-color:var(--accent)}
+.th:hover{border-color:var(--focus)}
+.th .pv{display:block;height:54px;position:relative}
+.th .pv i{position:absolute;display:block}
+.th .nm{display:block;padding:5px 8px 1px;font-size:12.5px;font-weight:600}
+.th .ds{display:block;padding:0 8px 7px;font-size:11.5px;color:var(--muted);line-height:1.35}
 </style>
 </head>
 <body>
@@ -320,6 +623,7 @@ html.bar.barL #toast{left:calc(var(--bl,0px) + (100% - var(--bl,0px) - var(--br,
 <div id="petLayer"><div id="bubble"></div><div id="vbadge"></div><canvas id="petCv" width="72" height="78"></canvas></div>
 <div id="wheel" aria-label="클로드 메뉴"></div>
 <div id="toast"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="fxLiquid" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="2" seed="7"><animate id="fxLiquidA" attributeName="baseFrequency" dur="18s" values="0.011 0.017;0.017 0.01;0.011 0.017" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" scale="70" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 
 <script>
 "use strict";
@@ -335,7 +639,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v25";
+const APP_VER = "v26";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -372,6 +676,85 @@ const DEFAULT_SETTINGS = {
   voiceReply: "voice",       // 소리로 답하기: voice(말로 물었을 때만) | always | off
   voiceName: "",             // Claude 목소리 (buttery|airy|glassy|rounded, ""=Claude 설정 그대로)
   voiceRate: 1,              // 읽는 빠르기 0.7~1.5
+  theme: "night",            // 모양: night | day | pixel | forest | glass (v26)
+  fx: true,                  // 이펙트 (내려앉을 때 먼지, 날 때 깃털·잔상, 알림 반짝임 등)
+  lite: false,               // 저사양 모드: 이펙트·그림자·반투명·애니메이션 끄고 새 그리기 횟수·세션 확인 줄임
+};
+
+// 키네틱 글자: 테마가 켜 두면 말풍선 글자를 한 자씩 띄운다 (낱말은 줄바꿈 안 되게 묶음)
+function kineticText(text) {
+  const d = el("div");
+  if (!/\bkin-/.test(document.documentElement.className) || text.length > 140) { d.textContent = text; return d; }
+  let k = 0;
+  for (const part of text.split(/(\s+)/)) {
+    if (!part) continue;
+    if (/^\s+$/.test(part)) { d.append(document.createTextNode(part)); continue; }
+    const w = el("span", { class: "kw" });
+    for (const ch of part) { const c = el("span", { class: "kc", text: ch }); c.style.setProperty("--k", Math.min(k++, 70)); w.append(c); }
+    d.append(w);
+  }
+  return d;
+}
+// 입체·시차(팝 테마): 마우스가 입력칸·답 칸·말풍선 위에 있으면 그쪽으로 살짝 기울임
+const Tilt = {
+  init() {
+    let raf = 0, ev = null;
+    const set = (x, y) => { const st = document.documentElement.style; st.setProperty("--tx", x.toFixed(2)); st.setProperty("--ty", y.toFixed(2)); };
+    document.addEventListener("pointermove", (e) => {
+      if (!document.documentElement.classList.contains("fx-tilt")) return;
+      ev = e; if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const t = ev.target && ev.target.closest && ev.target.closest(".inrow, #chatScroll, #bubble");
+        if (!t) { set(0, 0); return; }
+        const r = t.getBoundingClientRect(), cl = (v) => Math.max(-1, Math.min(1, v));
+        set(cl((ev.clientX - (r.left + r.width / 2)) / (r.width / 2)), cl((ev.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+      });
+    }, { passive: true });
+    document.addEventListener("pointerleave", () => set(0, 0));
+  },
+};
+
+/* ---------------- 테마 (v26) ----------------
+   색·글꼴·모서리·그림자는 CSS(html[data-theme]), 여기엔 이름·설명·설정 미리보기 색·새 이펙트 모양만.
+   fx: "soft"(동그란 빛 알갱이) | "pixel"(네모 도트), trail: 날 때 남는 잔상 개수, glow: 알갱이가 은은히 빛남 */
+const THEMES = [
+  { id: "night", name: "밤", desc: "따뜻한 어둠 (기본)", pv: ["#262624", "#2f2e2b", "#d97757", "#fbf7f0"], fx: "soft", trail: 0, sp: ["#ffd2bf", "#f5c463"], du: ["#e2d6c0", "#b8ab94"] },
+  { id: "day", name: "낮", desc: "밝은 종이", pv: ["#fbf9f5", "#f3efe8", "#c4613f", "#ffffff"], fx: "soft", trail: 0, sp: ["#e08a5e", "#f2c14e"], du: ["#b9ab92", "#9b8d74"] },
+  { id: "pixel", name: "도트", desc: "게임 창·네모 도트 효과", pv: ["#1d1f36", "#272a4a", "#f2c14e", "#f8f3e3"], fx: "pixel", trail: 2, sp: ["#ffd877", "#f3eedf"], du: ["#d8d0b8", "#a9a28e"] },
+  { id: "forest", name: "숲", desc: "벌잡이새 색·반딧불", pv: ["#13241c", "#1a3026", "#e9b949", "#3fb8af"], fx: "soft", trail: 2, glow: 1, amb: "firefly", sp: ["#f3cf6d", "#7fe3d9"], du: ["#cbd8b0", "#a9bb8c"] },
+  { id: "pop", name: "팝", desc: "원색·굵은 그림자·입체", pv: ["#ffffff", "#ffe14a", "#1f5eff", "#ff3b30"], fx: "pixel", trail: 0, flags: ["tilt"], kin: "pop", sp: ["#ff3b30", "#1f5eff", "#ffe14a"], du: ["#111111", "#555555"] },
+  { id: "glass", name: "유리", desc: "젖빛 유리·도는 반사광", pv: ["#171b26", "#2b3246", "#8fb4ff", "#eef2fa"], fx: "soft", trail: 4, glow: 1, flags: ["surf", "grain", "refr", "rim", "blur"], kin: "rise", sp: ["#cfe0ff", "#ffffff"], du: ["#dfe8ff", "#b7ceff"] },
+  { id: "aurora", name: "오로라", desc: "흐르는 색·일렁임", pv: ["#15122b", "#ff7ab6", "#7684ff", "#48d6c4"], fx: "soft", trail: 3, glow: 1, flags: ["surf", "mesh", "liquid"], kin: "rise", amb: "mote", sp: ["#ffa6cd", "#a9b4ff", "#8ff0e0"], du: ["#e9e2ff", "#c4b8ff"] },
+  { id: "neon", name: "네온", desc: "빛나는 선·스캔라인·글리치", pv: ["#07080d", "#0f1119", "#ff4fd8", "#3ef0ff"], fx: "soft", trail: 3, glow: 1, flags: ["surf", "scan", "band", "glitch"], kin: "flick", sp: ["#ff4fd8", "#3ef0ff"], du: ["#3ef0ff", "#ff8de8"] },
+  { id: "sunset", name: "노을", desc: "따뜻한 빛·반사광", pv: ["#24131a", "#ff5e62", "#ffaa46", "#8c46a0"], fx: "soft", trail: 2, glow: 1, flags: ["surf", "mesh", "refr", "rim"], kin: "rise", amb: "mote", sp: ["#ffd166", "#ffb27d"], du: ["#ffd9c2", "#e8a88c"] },
+  { id: "ocean", name: "바다", desc: "깊은 물·물결·거품", pv: ["#06182a", "#1e8cc8", "#43d1e8", "#28c8be"], fx: "soft", trail: 3, glow: 1, flags: ["surf", "mesh", "liquid", "grain", "blur"], kin: "rise", amb: "bubble", sp: ["#8ae6f5", "#ffffff"], du: ["#cfefff", "#8fc8e0"] },
+  { id: "sakura", name: "벚꽃", desc: "밝은 분홍·꽃잎", pv: ["#fff7fa", "#ffbed6", "#e0679a", "#ffe0ec"], fx: "soft", trail: 0, flags: ["surf", "mesh", "refr"], kin: "rise", amb: "petal", sp: ["#ff9fc4", "#ffd1e2"], du: ["#e9c9d4", "#d6a9ba"] },
+  { id: "terminal", name: "터미널", desc: "초록 화면·스캔라인", pv: ["#030a06", "#07140c", "#39ff88", "#14381f"], fx: "pixel", trail: 2, flags: ["surf", "scan", "band", "glitch"], kin: "flick", sp: ["#39ff88", "#b6ffd2"], du: ["#39ff88", "#1f9a52"] },
+  { id: "holo", name: "홀로그램", desc: "무지개 반사·스캔라인", pv: ["#12131c", "#9fe8ff", "#d6a8ff", "#ffc3e1"], fx: "soft", trail: 4, glow: 1, flags: ["surf", "grain", "mesh", "rim", "scan", "glitch"], kin: "rise", sp: ["#9fe8ff", "#ffc3e1", "#d6a8ff"], du: ["#e6e0ff", "#bfe9ff"] },
+];
+const Theme = {
+  cur() { return THEMES.find((t) => t.id === S.settings.theme) || THEMES[0]; },
+  lite() { return !!S.settings.lite; },
+  fxOn() { return !window.__noFx && !this.lite() && S.settings.fx !== false && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); },
+  font(href, id) { if (window.__noFonts || document.getElementById(id)) return; const l = document.createElement("link"); l.id = id; l.rel = "stylesheet"; l.href = href; document.head.append(l); },
+  apply() {
+    const t = this.cur(), root = document.documentElement;
+    if (t.id === "night") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", t.id);
+    root.classList.toggle("lite", this.lite());
+    root.classList.toggle("fxa", this.fxOn());
+    // 표면 효과·키네틱 글자: 저사양이거나 이펙트를 끄면 붙이지 않는다
+    for (const c of [...root.classList]) if (/^(fx-|kin-)|^surf$/.test(c)) root.classList.remove(c);
+    if (!this.lite()) for (const f of t.flags || []) root.classList.add(f === "surf" ? "surf" : "fx-" + f);
+    if (this.fxOn() && t.kin) root.classList.add("kin-" + t.kin);
+    // 리퀴드 일렁임(SVG 필터 애니메이션)은 쓰는 테마에서만 돌린다
+    const la = document.getElementById("fxLiquidA"); try { const sv = la && la.ownerSVGElement; if (sv) { if ((t.flags || []).includes("liquid") && !this.lite()) sv.unpauseAnimations(); else sv.pauseAnimations(); } } catch {}
+    // 글꼴은 처음 쓸 때만 받는다 (인터넷이 없으면 맑은 고딕으로)
+    if (t.id === "pixel") this.font("https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css", "font-galmuri");
+    else this.font("https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css", "font-pretendard");
+    if (typeof Bird !== "undefined") { Bird.fx.length = 0; Bird.ghosts = []; Bird.drawnKey = ""; }
+  },
+  set(id) { S.settings.theme = id; saveSettings(); this.apply(); },
 };
 
 const S = {
@@ -508,7 +891,8 @@ function paintInto(canvas, blink) {
 }
 function startBlink() {
   const av = $("#avatar"); paintInto(av, false);
-  setInterval(() => { paintInto(av, true); setTimeout(() => paintInto(av, false), 160); }, 4200);
+  setInterval(() => { if (S.settings.lite) { if (!av.dataset.p) { paintInto(av, false); av.dataset.p = 1; } return; } av.dataset.p = ""; paintInto(av, true); setTimeout(() => paintInto(av, false), 160); }, 4200);
+  BIRD_IMG.addEventListener("load", () => paintInto(av, false));
 }
 // 앱(작업 표시줄)·트레이 아이콘: 새를 고르면 새 얼굴, 아니면 주황 캐릭터
 const ICON_PNG = () => (isBird() && BIRD_IMG.complete ? birdIcon(256, "#2b2a27") : spriteCanvas(256, false, "#2b2a27")).toDataURL("image/png");
@@ -555,6 +939,61 @@ const overlayOn = () => isBird() && S.settings.birdWin !== "small";
 const BIRD_IMG = new Image(); BIRD_IMG.src = BIRD.png;
 BIRD_IMG.onload = () => { if (Pet.started && isBird()) Bird.draw(); };
 const Bird = {
+  fx: [],        // 이펙트 알갱이 (화면 DIP 좌표), v26
+  ghosts: [],
+  // 이펙트 알갱이 뿌리기. kind: dust(바닥 착지) | leaf(가지 착지) | feather(날아오름) | spark(알림·인사)
+  puff(kind, x, y, n) {
+    if (!Theme.fxOn() || !isBird() || S.mode !== "pet") return;
+    const T = Theme.cur(), now = Date.now(), z = this.m().z, out = this.fx;
+    const C = {
+      dust: T.du, spark: T.sp,
+      leaf: T.id === "sakura" ? ["#ffb7cf", "#ffd6e4", "#f59bbd"] : ["#6aa84f", "#8cc56a", "#4f8a3c"],
+      feather: ["#5fb04a", "#a8532c", "#f2c94c", "#3fb8af"],
+      firefly: ["#f4ff8a", "#ffe36b"], mote: T.sp, bubble: ["#bff1ff", "#ffffff"], petal: ["#ffb7cf", "#ffd6e4", "#f59bbd"],
+    }[kind];
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const N = n || { dust: 12, leaf: 4, feather: 3, spark: 10, firefly: 1, mote: 2, bubble: 3, petal: 2 }[kind];
+    for (let i = 0; i < N; i++) {
+      const q = { kind, x, y, c: pick(C), t0: now, vx: 0, vy: 0, g: 0, life: 600, sz: 2, ph: Math.random() * 6.28 };
+      if (kind === "dust") { const s = Math.random() < 0.5 ? -1 : 1; Object.assign(q, { x: x + s * rnd(2, 10) * z, vx: s * rnd(30, 95) * z, vy: -rnd(12, 40) * z, g: 70 * z, life: rnd(420, 700), sz: rnd(2, 4) }); }
+      else if (kind === "leaf") Object.assign(q, { x: x + rnd(-14, 14) * z, y: y + rnd(0, 4) * z, vx: rnd(-18, 18) * z, vy: rnd(8, 22) * z, g: 30 * z, life: rnd(1100, 1600), sz: 3, sway: 12 * z });
+      else if (kind === "feather") Object.assign(q, { t0: now + i * 90, x: x + rnd(-6, 6) * z, y: y - rnd(10, 24) * z, vx: rnd(-24, 24) * z, vy: -rnd(6, 20) * z, g: 22 * z, life: rnd(1200, 1700), sz: 3, sway: 10 * z });
+      else if (kind === "firefly") Object.assign(q, { t0: now + i * 400, x: x + rnd(-70, 70) * z, y: y - rnd(10, 90) * z, vx: rnd(-10, 10) * z, vy: -rnd(2, 10) * z, life: rnd(2600, 3600), sz: 2.6, sway: 6 * z });
+      else if (kind === "mote") Object.assign(q, { t0: now + i * 500, x: x + rnd(-60, 60) * z, y: y - rnd(0, 40) * z, vx: rnd(-6, 6) * z, vy: -rnd(10, 22) * z, life: rnd(2200, 3000), sz: rnd(1.8, 2.6), sway: 4 * z });
+      else if (kind === "bubble") Object.assign(q, { t0: now + i * 260, x: x + rnd(-20, 20) * z, y: y - rnd(4, 20) * z, vx: 0, vy: -rnd(18, 30) * z, life: rnd(1500, 2200), sz: rnd(2.4, 4), sway: 5 * z });
+      else if (kind === "petal") Object.assign(q, { t0: now + i * 700, x: x + rnd(-90, 60) * z, y: y - rnd(70, 130) * z, vx: rnd(8, 20) * z, vy: rnd(10, 20) * z, g: 4 * z, life: rnd(2600, 3400), sz: 3, sway: 12 * z });
+      else { const a = (i / N) * 6.28 + Math.random() * 0.4, sp = rnd(55, 95) * z; Object.assign(q, { t0: now + i * 18, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.55 - 6 * z, g: 0, life: rnd(560, 820), sz: rnd(2.4, 3.6) }); }
+      out.push(q);
+    }
+    if (out.length > 60) out.splice(0, out.length - 60);
+    this.drawnKey = "";
+  },
+  // 알갱이 하나 그리기 (캔버스 픽셀). 도트 테마는 네모 칸, 나머지는 동그랗고 빛나는 점
+  fxDraw(ctx, q, t, X, Y, M) {
+    const T = Theme.cur(), u = t / q.life, k = M.k;
+    let x = q.x + q.vx * t / 1000, y = q.y + q.vy * t / 1000 + 0.5 * q.g * (t / 1000) ** 2;
+    if (q.sway) x += Math.sin(q.ph + t / 180) * q.sway;
+    const px = X(x), py = Y(y), slow = q.kind === "firefly" || q.kind === "mote";
+    let a = q.kind === "spark" ? (u < 0.25 ? u * 4 : 1 - (u - 0.25) / 0.75) : slow ? Math.sin(Math.PI * u) : q.kind === "petal" ? Math.min(1, u * 5, (1 - u) * 3) : 1 - u * u;
+    if (q.kind === "firefly") a *= 0.55 + 0.45 * Math.sin(q.ph + t / 160);
+    if (a <= 0) return null;
+    ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.fillStyle = q.c;
+    const s = Math.max(1, Math.round(q.sz * k * (q.kind === "spark" ? 1 - u * 0.5 : 1)));
+    if (T.fx === "pixel") {
+      const gx = Math.round(px / k) * k, gy = Math.round(py / k) * k;
+      if (q.kind === "spark") { ctx.fillRect(gx - s, gy, s * 3, s); ctx.fillRect(gx, gy - s, s, s * 3); return [gx - s, gy - s, s * 3, s * 3]; }
+      if (q.kind === "feather") { ctx.fillRect(gx, gy, s * 2, s); ctx.fillRect(gx + s, gy - s, s, s); return [gx, gy - s, s * 2, s * 2]; }
+      ctx.fillRect(gx, gy, s, s); return [gx, gy, s, s];
+    }
+    if (T.glow && (q.kind === "spark" || slow)) { ctx.shadowColor = q.c; ctx.shadowBlur = (slow ? 9 : 6) * M.sf; }
+    ctx.beginPath();
+    if (q.kind === "bubble") { ctx.strokeStyle = q.c; ctx.lineWidth = Math.max(1, Math.round(M.sf)); ctx.arc(px, py, s, 0, 6.29); ctx.stroke(); const m = s + 3; return [px - m, py - m, m * 2, m * 2]; }
+    if (q.kind === "feather" || q.kind === "leaf" || q.kind === "petal") ctx.ellipse(px, py, s * 1.4, s * 0.6, Math.sin(q.ph + t / 200) * 0.9, 0, 6.29);
+    else ctx.arc(px, py, s * 0.75, 0, 6.29);
+    ctx.fill(); ctx.shadowBlur = 0;
+    const m = s * 2 + (T.glow ? 8 * M.sf : 0);
+    return [px - m, py - m, m * 2, m * 2];
+  },
   // 그림 크기: 물리 픽셀 배수 k (확대 비율에 가까운 정수 × 크기 설정)
   m() {
     const sf = Math.max(0.5, (window.devicePixelRatio || 1) / (ZF || 1));
@@ -665,6 +1104,12 @@ const Bird = {
     }
     if (P.fl && S.mode === "pet") {
       const f = P.fl.out[Math.min(P.fl.out.length - 1, P.fl.k || 0)];
+      // 잔상: 몇 프레임 전 모습을 옅게 (테마에 따라 0~4개)
+      const tr = Theme.fxOn() ? Theme.cur().trail : 0;
+      for (let j = tr; j >= 1; j--) {
+        const g = P.fl.out[(P.fl.k || 0) - j * 3];
+        if (g) ops.push([g[0], g[1], X(g[2]), Y(g[3]), P.fl.dir < 0, (Theme.cur().fx === "pixel" ? 0.5 : 0.34) * (1 - (j - 1) / tr)]);
+      }
       ops.push([f[0], f[1], X(f[2]), Y(f[3]), P.fl.dir < 0]);
     } else {
       const ft = this.feet(), [n, i] = this.pose(now);
@@ -672,7 +1117,10 @@ const Bird = {
       if (P.state === "sleep" && S.mode === "pet") zz = [Math.floor(now / 600) % 3, X(ft.x + 12 * M.z * P.dir), Y(ft.y - 56 * M.z)];
     }
     // 지난번과 똑같은 모습이면 다시 그리지 않는다(v25). 새가 가만히 있을 때 1초에 40번씩 화면 전체 캔버스를 다시 그리던 것을 줄임
-    const key = [bw, bh, ox, oy, M.k, M.sf, BIRD_IMG.complete ? 1 : 0, JSON.stringify(ops), zz ? zz.join(",") : ""].join("|");
+    // 이펙트 알갱이가 살아 있으면 매번 다시 그린다 (다 사라지면 다시 멈춤)
+    if (this.fx.length) this.fx = this.fx.filter((q) => now - q.t0 < q.life);
+    const fxNow = S.mode === "pet" && this.fx.length ? now : 0;
+    const key = [bw, bh, ox, oy, M.k, M.sf, BIRD_IMG.complete ? 1 : 0, JSON.stringify(ops), zz ? zz.join(",") : "", fxNow].join("|");
     // (그래도 1초에 한 번은 다시 그려, 투명 창이 한 번 못 그려진 경우에도 스스로 회복)
     if (this.drawn && this.drawnKey === key && cv.width === bw && cv.height === bh && now - (this.drawnT || 0) < 1000) return;
     let fresh = false;
@@ -683,7 +1131,12 @@ const Bird = {
     if (!fresh && this.drawn && this.drawnAt === ox + "," + oy) for (const [x, y, w, h] of this.drawn) ctx.clearRect(x - 2, y - 2, w + 4, h + 4);
     else if (!fresh) ctx.clearRect(0, 0, bw, bh);
     this.drawn = []; this.drawnAt = ox + "," + oy; this.drawnKey = key; this.drawnT = now;
-    for (const [n, i, x, y, flip] of ops) this.blit(ctx, n, i, x, y, flip, M.k);
+    for (const [n, i, x, y, flip, al] of ops) { if (al) ctx.globalAlpha = al; this.blit(ctx, n, i, x, y, flip, M.k); ctx.globalAlpha = 1; }
+    if (fxNow) {
+      ctx.save();
+      for (const q of this.fx) { const t = now - q.t0; if (t < 0) continue; const r = this.fxDraw(ctx, q, t, X, Y, M); if (r) this.drawn.push(r); }
+      ctx.restore();
+    }
     if (zz) {
       ctx.fillStyle = "#cfd6ff"; ctx.font = "bold " + Math.round(11 * M.sf) + "px sans-serif";
       const [k, zx0, zy0] = zz;
@@ -796,13 +1249,14 @@ const Bird = {
     P.act = null; P.turnAt = 0; P.state = "fly"; P.fl = plan; plan.k = 0; plan.t0 = 0;
     P.span = plan.span; P.lastWin = null;
     await P.sync(true);
-    if (P.fl === plan) plan.t0 = Date.now();
+    if (P.fl === plan) { plan.t0 = Date.now(); if (from.kind !== "air") this.puff("feather", from.x, from.y); }
   },
   land() {
     const P = Pet, fl = P.fl; if (!fl) return;
     P.fl = null;   // 날기 창(P.span)은 그대로 둔다: 내려앉는 순간 창을 옮기면 한 번 깜빡여서 (winRect가 필요할 때 놓음)
     const to = fl.to, perch = to.kind === "L" || to.kind === "R" ? to.kind : null, now = Date.now();
     this.setFeet(to.x, to.y, perch); P.dir = fl.dir; P.state = "idle";
+    this.puff(perch ? "leaf" : "dust", to.x, to.y);
     if (perch) {
       const inward = perch === "L" ? 1 : -1;
       if (P.dir !== inward) { P.turnAt = now + 300; P.turnDir = inward; }
@@ -831,6 +1285,7 @@ const Bird = {
           continue;
         }
         A.i = A.k; P.x += P.dir * G.hop_dx[A.k] * z; A.next += G.hop_ms[A.k];
+        if (A.k === G.hop_ms.length - 1) { const f = this.feet(); this.puff("dust", f.x, f.y, 3); }
       }
     }
     if (P.x <= min) { P.x = min; P.dir = 1; } else if (P.x >= max) { P.x = max; P.dir = -1; }
@@ -867,6 +1322,9 @@ const Bird = {
     else if (!P.talkUntil && now > P.until) this.next();
     if (P.turnAt && now > P.turnAt) { P.dir = P.turnDir || -P.dir; P.turnAt = 0; }
     if (S.settings.petTalk && now > P.nextTalk && !P.talkUntil && P.state !== "sleep" && !P.fl) { P.nextTalk = now + rnd(30, 50) * 60000; const l = P.chatter(); if (l) P.say(l); }
+    // 테마 분위기 알갱이 (반딧불·빛 먼지·거품·꽃잎): 5~11초에 한 번 새 근처에
+    const amb = Theme.fxOn() && Theme.cur().amb;
+    if (amb && !P.fl && !P.drag && now > (this.ambAt || 0)) { const first = !this.ambAt; this.ambAt = now + rnd(5000, 11000); if (!first) { const f = this.feet(); this.puff(amb, f.x, f.y); } }
     if (!P.fl) this.draw();
   },
   // 끌어서 놓았을 때: 화면 끝 높은 곳이면 그 높이에 가지를 두고 앉음, 공중이면 날아서 내려앉음
@@ -1476,8 +1934,12 @@ const Wheel = {
     }
     this.items.forEach((it, i) => {
       const [x, y] = P(g.angs[i], g.R - 6);
-      svg += `<g class="ico${it.on ? " onx" : ""}" data-i="${i}" transform="translate(${(x - 12).toFixed(1)} ${(y - 12).toFixed(1)})"><circle class="ib" cx="12" cy="12" r="${FAN.btn}"/>${WICON[it.icon]}</g>`;
+      svg += `<g class="ico${it.on ? " onx" : ""}" data-i="${i}" style="--i:${i}" transform="translate(${(x - 12).toFixed(1)} ${(y - 12).toFixed(1)})"><circle class="ib" cx="12" cy="12" r="${FAN.btn}"/>${WICON[it.icon]}</g>`;
     });
+    if (Theme.fxOn()) for (let j = 0; j < 7; j++) {   // 펼쳐질 때 바깥 테두리를 따라 반짝 (이펙트 켜짐일 때만)
+      const i = j % this.items.length, a = g.angs[i] + (Math.random() - 0.5) * g.steps[i], [sx, sy] = P(a, g.Ro + rnd(2, 10)), sz = rnd(2, 4);
+      svg += `<rect class="spk" x="${(sx - sz / 2).toFixed(1)}" y="${(sy - sz / 2).toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" style="--d:${Math.round(60 + j * 45)}"${Theme.cur().fx === "pixel" ? "" : ` rx="${(sz / 2).toFixed(1)}"`}/>`;
+    }
     svg += `</g></svg>`;
     w.innerHTML = svg; w.append(el("div", { class: "lab" }));
     const hv = this.hover; this.hover = -2; this.setHover(hv);
@@ -1543,7 +2005,8 @@ const Pet = {
     // 확대 비율이 바뀌면(Ctrl+휠 등) 다시 맞춘다
     window.addEventListener("resize", () => { if (updateZoom()) { Bird.applyBox(); if (isBird()) Bird.settle(); this.lastWin = null; this.applied = null; if (S.mode === "pet") this.sync(true); else if (S.mode === "bar") this.fitBar(); } });
     setInterval(() => this.tick(), 50);
-    setInterval(() => { if (isBird()) Bird.tick(); }, 25);
+    let liteSkip = false;
+    setInterval(() => { if (!isBird()) return; if (S.settings.lite && (liteSkip = !liteSkip)) return; Bird.tick(); }, 25);
     setInterval(() => this.loadArea(false), 60000);
     // 켠 직후엔 화면 정보가 아직 덜 잡혔을 수 있어서 몇 번 다시 확인한다
     for (const ms of [2500, 8000, 20000]) setTimeout(() => { if (S.mode === "pet" && !this.drag) this.loadArea(false).then(() => this.sync(true)); }, ms);
@@ -1819,13 +2282,14 @@ const Pet = {
     if (isBird()) { this.act = null; if (this.state === "walk") this.set("idle", ms); }
     if (this.sticky && this.talkUntil && !actions) return;
     const b = $("#bubble"); b.textContent = "";
-    b.append(el("div", { text }));
+    b.append(kineticText(text));
     if (actions && actions.length) b.append(el("div", { class: "bb" }, actions.map(([t, f], i) => el("button", { class: i === 0 ? "pri" : "", text: t, onclick: (e) => { e.stopPropagation(); this.lastTouch = Date.now(); f(); } }))));
     this.sticky = !!(actions && actions.length);
     this.talkH = this.sticky ? 200 : PET.BH;
     if (this.state === "sleep") this.set("idle", 3000);
     if (this.sticky) { this.jump = 6; if (document.visibilityState !== "visible") S.desktop.window.show().catch(() => {}); }
     document.documentElement.classList.add("talk");
+    if (isBird()) { const f = Bird.feet(), z = Bird.m().z; Bird.puff("spark", f.x - 4 * z * this.dir, f.y - 30 * z, this.sticky ? 12 : 6); }
     b.style.left = "0px"; b.style.top = "0px";
     const br = b.getBoundingClientRect(); this.bw = Math.ceil(zx(br.width)); this.bh = Math.ceil(zx(br.height));
     this.talkUntil = Date.now() + ms;
@@ -4101,7 +4565,7 @@ const Ses = {
     clearTimeout(this.timer);
     if (!S.settings.sesWatch) return;
     const busy = [...this.st.values()].some((x) => x.state === "working" || x.state === "waiting" || x.hold);
-    this.timer = setTimeout(() => this.scan(false).catch(() => {}), busy ? SES.FAST : SES.POLL);
+    this.timer = setTimeout(() => this.scan(false).catch(() => {}), (busy ? SES.FAST : SES.POLL) * (S.settings.lite ? 2 : 1));
   },
   async scan(first) {
     if (this.scanning || !S.fsOk || !S.win32) return;
@@ -4424,6 +4888,21 @@ function renderSettings() {
   const tg = (key, label, after) => el("label", { class: "tg" }, el("input", { type: "checkbox", checked: !!S.settings[key], onchange: (e) => { S.settings[key] = e.target.checked; saveSettings(); after && after(); } }), label);
   const hk = (ok) => (!S.isApp ? el("span", { class: "muted small", text: "설치 후" }) : ok ? el("span", { class: "ok small", text: "등록됨" }) : el("span", { class: "bad small", text: S.perms.shortcuts === "granted" ? "등록 실패" : "권한 없음" }));
 
+  root.append(el("h3", { text: "모양" }), el("div", { class: "box" },
+    el("div", { class: "themes", id: "themes" }, THEMES.map((t) => {
+      const [bg, panel, acc, ink] = t.pv, R = t.id === "pixel" ? "0" : "4px";
+      const pv = el("span", { class: "pv", style: `background:${bg}` },
+        el("i", { style: `left:8px;right:28px;top:9px;height:14px;background:${panel};border-radius:${R}` + (t.id === "pixel" ? ";outline:2px solid #efe8d2" : "") }),
+        el("i", { style: `left:8px;right:38px;bottom:9px;height:13px;background:${panel};border-radius:${R}` + (t.id === "glass" ? `;box-shadow:0 0 10px ${acc}88` : t.id === "forest" ? `;box-shadow:0 0 8px ${ink}55` : "") }),
+        el("i", { style: `right:10px;bottom:9px;width:22px;height:13px;background:${acc};border-radius:${R}` + (t.id === "forest" || t.id === "glass" ? `;box-shadow:0 0 9px ${acc}aa` : "") }),
+        el("i", { style: `right:10px;top:9px;width:12px;height:14px;background:${ink};border-radius:${t.id === "pixel" ? 0 : "50%"}` }));
+      return el("button", { class: "th" + (Theme.cur().id === t.id ? " on" : ""), "data-theme": t.id, title: t.desc, onclick: () => { Theme.set(t.id); renderSettings(); } },
+        pv, el("span", { class: "nm", text: t.name }), el("span", { class: "ds", text: t.desc }));
+    })),
+    tg("fx", "이펙트 (새가 내려앉을 때 먼지, 날 때 깃털" + (Theme.cur().trail ? "·잔상" : "") + ", 알림 반짝임, 창이 열릴 때 빛)", () => Theme.apply()),
+    tg("lite", "저사양 모드 (이펙트·그림자·반투명·움직이는 효과를 끄고, 새를 덜 자주 그리고, 세션 확인 간격을 늘려요)", () => { Theme.apply(); renderSettings(); }),
+    S.settings.lite ? el("div", { class: "small muted", text: "저사양 모드에선 이펙트가 꺼져 있어요." }) : null));
+
   root.append(el("h3", { text: "단축키 · 창" }), el("div", { class: "box" },
     el("div", { class: "line" }, el("kbd", { class: "k", text: HOTKEY_MAIN }), el("span", { style: "flex:1", text: "채팅 바 열기 / 닫기" }), hk(S.hotkeys.main)),
     el("div", { class: "line" }, el("kbd", { class: "k", text: HOTKEY_SCREEN }), el("span", { style: "flex:1", text: "지금 화면을 첨부하고 창 열기" }), hk(S.hotkeys.screen)),
@@ -4662,6 +5141,7 @@ async function startApp() {
   if (S.perms.overlay === "granted") { const r = await applyFrameless(); if (r === "reloading") return; }
   await resolvePaths();
   await loadSettings().catch(() => {});
+  Theme.apply(); Tilt.init();
   setAppIcons();
   await Memory.load().catch(() => {});
   await loadChat().catch(() => {});

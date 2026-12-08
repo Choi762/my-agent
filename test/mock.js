@@ -1,5 +1,8 @@
 // Fake Claude runtime (desktop + sample) for local testing in Chromium.
 (() => {
+  // v26: 시험에선 이펙트(알갱이·잔상·여는 움직임)를 끄고 웹 글꼴도 받지 않는다 (이펙트 시험은 window.__fx = true)
+  if (!window.__fx) window.__noFx = true;
+  window.__noFonts = true;
   const log = (window.__log = []);
   const L = (...a) => { log.push(a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")); };
   const HOME = "C:/Users/tester";
