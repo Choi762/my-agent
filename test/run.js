@@ -101,7 +101,12 @@ const check = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if
   const l2 = await page.evaluate(() => window.__log);
   const capIdx = l2.findIndex((x) => x.startsWith("capture")), showIdx = l2.lastIndexOf("show");
   check(capIdx > -1 && showIdx > capIdx, "captured before showing window");
-  check(l2.includes("screenclip") && !l2.some((x) => /CopyFromScreen/.test(x)), "uses Windows snipping, not PowerShell screen grab");
+  check(l2.includes("shot-keys") && !l2.includes("screenclip") && !l2.some((x) => /CopyFromScreen/.test(x)), "full-screen shot via Win+PrtScn, not PowerShell screen grab");
+  check(l2.some((x) => x.startsWith("trash") && /Screenshots/.test(x)) && l2.includes("clip-restore"), "shot file trashed and copied text restored");
+  await page.evaluate(() => { S.settings.captureMode = "pick"; });
+  await page.evaluate(() => window.__hotkeys["Alt+Shift+D"]());
+  await page.waitForSelector("#attach img", { timeout: 8000 });
+  check((await page.evaluate(() => window.__log)).includes("screenclip"), "pick mode uses Windows snipping");
 
   // clipboard path (Screenshots auto-save off)
   await page.evaluate(() => { window.__clipMode = "clipboard"; window.__hotkeys["Alt+Shift+D"](); });
@@ -112,7 +117,13 @@ const check = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if
   await page.evaluate(() => { window.__clipImg = null; window.__clipMode = "cancel"; window.__hotkeys["Alt+Shift+D"](); });
   await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("취소"), null, { timeout: 12000 });
   check(!(await page.isVisible("#attach img")), "cancelled snip leaves no attachment");
-  await page.evaluate(() => { window.__clipMode = null; });
+  await page.evaluate(() => { window.__clipMode = null; S.settings.captureMode = "full"; });
+  // 바로 찍기가 안 되면 영역 고르기로 넘어감
+  await page.evaluate(() => { window.__shotMode = "none"; window.__log.length = 0; window.__hotkeys["Alt+Shift+D"](); });
+  await page.waitForSelector("#attach img", { timeout: 15000 });
+  check(await page.evaluate(() => window.__log.includes("shot-keys") && window.__log.includes("screenclip")), "full shot failing falls back to snipping");
+  await page.evaluate(() => { window.__shotMode = null; });
+  await page.click("#attach button");
 
   // rate limit error
   await page.fill("#input", "에러 내 봐");

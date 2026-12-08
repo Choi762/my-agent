@@ -210,26 +210,24 @@ html.bar #petCv{left:0!important;top:0!important}
 html.bar.barL #petLayer{left:auto;right:0}
 html.bar.barL #chatScroll{margin:0 78px 6px 0}
 html.bar.barL #composer{margin-left:0;margin-right:78px}
-/* 원형 메뉴 (채팅 바에서 캐릭터를 꾹 누르면) */
-#wheel{position:fixed;display:none;width:236px;height:236px;bottom:80px;left:0;z-index:8;user-select:none;touch-action:none;
-  transform-origin:50% 100%;filter:drop-shadow(0 6px 18px rgba(0,0,0,.55))}
-#wheel.on{display:block;animation:wheelIn .14s ease-out}
-@keyframes wheelIn{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#wheel.on{animation:none}}
-#wheel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#wheel .seg{fill:rgba(18,20,26,.95);stroke:rgba(214,190,150,.28);stroke-width:1}
-#wheel .seg.hot{fill:rgba(64,44,34,.96);stroke:var(--accent)}
-#wheel .rim{fill:none;stroke:rgba(214,190,150,.35);stroke-width:1.5}
-#wheel .hub{fill:#14161b;stroke:var(--accent);stroke-width:2.5}
-#wheel .hubin{fill:none;stroke:rgba(217,119,87,.35);stroke-width:1}
+/* 부채꼴 메뉴 (채팅 바에서 캐릭터를 꾹 누르면 캐릭터에서 펼쳐짐) */
+#wheel{position:fixed;display:none;left:0;right:0;bottom:0;z-index:8;user-select:none;touch-action:none}
+#wheel.on{display:block}
+#wheel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 16px rgba(0,0,0,.5))}
+#wheel .fan{transform-box:view-box;animation:fanIn .12s ease-out}
+@keyframes fanIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#wheel .fan{animation:none}}
+#wheel .seg{fill:rgba(18,20,26,.94);stroke:rgba(214,190,150,.3);stroke-width:1}
+#wheel .seg.hot{fill:rgba(70,46,34,.97);stroke:var(--accent);stroke-width:1.5}
+#wheel .rib{stroke:rgba(214,190,150,.22);stroke-width:1}
+#wheel .edge{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round}
 #wheel .ib{fill:rgba(255,255,255,.06);stroke:rgba(214,190,150,.25);stroke-width:1}
-#wheel .seg.hot + .ico .ib,#wheel .ico.hot .ib{fill:rgba(217,119,87,.22);stroke:var(--accent)}
+#wheel .ico.hot .ib{fill:rgba(217,119,87,.25);stroke:var(--accent)}
 #wheel .ico path,#wheel .ico circle.l,#wheel .ico rect.l,#wheel .ico line{fill:none;stroke:#e9dfcf;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #wheel .ico.hot path,#wheel .ico.hot circle.l,#wheel .ico.hot rect.l,#wheel .ico.hot line{stroke:#ffd2bf}
 #wheel .ico.onx path,#wheel .ico.onx circle.l{stroke:var(--accent2)}
-#wheel canvas{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-30px 0 0 -24px;image-rendering:pixelated;pointer-events:none}
-#wheel .lab{position:absolute;left:50%;top:50%;transform:translate(-50%,14px);font-size:11px;color:#f3e6d6;white-space:nowrap;pointer-events:none;
-  background:rgba(0,0,0,.35);padding:0 6px;border-radius:6px}
+#wheel .lab{position:absolute;transform:translate(-50%,-50%);font-size:12px;color:#f3e6d6;white-space:nowrap;pointer-events:none;
+  background:rgba(20,22,27,.92);border:1px solid var(--accent);padding:2px 8px;border-radius:8px}
 #wheel .lab:empty{display:none}
 #toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#47443e;color:var(--text);
   padding:7px 14px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:9}
@@ -302,11 +300,11 @@ const APP_TITLE = "클로드 비서";
 const REQ_PERMS = ["full-access", "overlay", "shortcuts", "menu-bar", "notifications"];
 // 투명·항상 위 창 하나로 캐릭터(작은 창)와 대화창(큰 창)을 오간다. 옵션은 바꾸면 창이 새로 만들어지므로 늘 같은 값.
 const WIN_OPTS = { frame: false, transparent: true, alwaysOnTop: true, dragHeight: 0, hasShadow: false, resizable: true };
-const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC: 420, LONG: 500 };
+const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC: 420, LONG: 250 };
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v9";
+const APP_VER = "v10";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -316,6 +314,7 @@ const YT_SCOPES = [
 ];
 const DEFAULT_SETTINGS = {
   captureOnOpen: false,      // Alt+Shift+S로 열 때도 화면 첨부
+  captureMode: "full",       // full: 전체 화면 바로 찍기 / pick: 영역 고르기
   alwaysConfirm: false,      // 모든 명령 실행 전 확인
   showStats: true,           // 유튜브 통계 보이기
   modelTier: "default",      // quick | default | complex
@@ -647,52 +646,97 @@ function toJpeg(b64, mime) {
 const CAP_CANCEL = "__cap_cancel";
 function cancelCapture() { if (S.capTok) { S.capTok.cancel = true; S.capTok = null; } }
 function canCapture() { return S.fsOk && S.win32 && !!(S.limits && S.limits.images); }
-async function captureToComposer() {
+// 전체 화면 바로 찍기: Windows 기본 단축키 Win+PrtScn을 눌러 Windows가 직접 찍게 한다
+// (Screenshots 폴더 저장 + 클립보드). 복사해 둔 글은 찍은 뒤 되돌려 놓는다.
+const SHOT_KEYS_PS = [
+  "Add-Type -AssemblyName System.Windows.Forms",
+  "if (-not ('CcKey' -as [type])) { Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class CcKey { [DllImport(\"user32.dll\")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e); }' }",
+  "$global:ccKeep = $null",
+  "try { if ([System.Windows.Forms.Clipboard]::ContainsText()) { $global:ccKeep = [System.Windows.Forms.Clipboard]::GetText() } } catch {}",
+  "[CcKey]::keybd_event(0x5B, 0x5B, 1, [UIntPtr]::Zero)",
+  "[CcKey]::keybd_event(0x2C, 0x37, 1, [UIntPtr]::Zero)",
+  "Start-Sleep -Milliseconds 60",
+  "[CcKey]::keybd_event(0x2C, 0x37, 3, [UIntPtr]::Zero)",
+  "[CcKey]::keybd_event(0x5B, 0x5B, 3, [UIntPtr]::Zero)",
+  "'sent'",
+].join("\n");
+const SHOT_RESTORE_PS = [
+  "Add-Type -AssemblyName System.Windows.Forms",
+  "if ($null -ne $global:ccKeep -and $global:ccKeep.Length -gt 0) { try { [System.Windows.Forms.Clipboard]::SetText($global:ccKeep) } catch {} }",
+  "$global:ccKeep = $null",
+  "'ok'",
+].join("\n");
+// mode: "full"(전체 화면 바로) | "pick"(캡처 도구로 영역 고르기). 바로 찍기가 안 되면 영역 고르기로 넘어간다
+async function captureToComposer(mode) {
   if (!S.fsOk || !S.win32) { toast("화면 캡처는 설치된 Windows 앱에서만 돼요"); return false; }
   if (!(S.limits && S.limits.images)) { toast("지금은 Claude에게 이미지를 보낼 수 없어요"); return false; }
   cancelCapture();
   const tok = {}; S.capTok = tok;
-  renderAttach("capturing");
+  let pick = (mode || S.settings.captureMode) === "pick";
+  renderAttach(pick ? "capturing" : "shooting");
   try {
     await FS.mkdir(S.paths.tmp);
     const clipOut = joinPath(S.paths.tmp, "clip.png");
     const dir = await shotsDir();
-    const before = new Set(dir ? await pngNames(dir) : []);
+    let before = new Set(dir ? await pngNames(dir) : []);
     let base = null, clipOk = true;
     try { base = (await PS.run(CLIP_PS(null), 10000)).trim().split(" ")[0]; } catch (e) { clipOk = false; Dbg.log("clip base fail", errMsg(e)); }
-    await PS.run("Start-Process 'ms-screenclip:'", 10000);
-    Dbg.log("capture start", dir || "-", "clip", clipOk ? base : "off");
-    const t0 = Date.now(); let found = null, seenHost = false, goneAt = 0, n = 0;
-    while (!found && Date.now() - t0 < 90000) {
-      await sleep(350);
-      if (tok.cancel) throw new Error(CAP_CANCEL);
-      if (dir) {
-        const fresh = (await pngNames(dir)).filter((x) => !before.has(x));
-        if (fresh.length) {
-          await sleep(300);
-          const name = fresh.sort().pop();
-          found = { b64: await S.desktop.fs.readFile(joinPath(dir, name), "base64"), mime: /\.png$/i.test(name) ? "image/png" : "image/jpeg", from: "file" };
-          break;
+    // 새 파일 또는 클립보드 그림이 생길 때까지 기다린다
+    const watch = async (limit, interactive) => {
+      const t0 = Date.now(); let seenHost = false, goneAt = 0, n = 0;
+      while (Date.now() - t0 < limit) {
+        await sleep(interactive ? 350 : 200);
+        if (tok.cancel) throw new Error(CAP_CANCEL);
+        if (dir) {
+          const fresh = (await pngNames(dir)).filter((x) => !before.has(x));
+          if (fresh.length) {
+            await sleep(300);
+            const name = fresh.sort().pop(), path = joinPath(dir, name);
+            return { b64: await S.desktop.fs.readFile(path, "base64"), mime: /\.png$/i.test(name) ? "image/png" : "image/jpeg", from: "file", path };
+          }
+        }
+        if (clipOk && (!interactive || n++ % 2 === 1)) {
+          const [h, cnt] = (await PS.run(CLIP_PS(null), 10000).catch(() => "none 0")).trim().split(" ");
+          if (interactive) { if (Number(cnt) > 0) { seenHost = true; goneAt = 0; } else if (seenHost && !goneAt) goneAt = Date.now(); }
+          if (h && h !== "none" && h !== base) {
+            await PS.run(CLIP_PS(clipOut), 10000);
+            return { b64: await S.desktop.fs.readFile(clipOut, "base64"), mime: "image/png", from: "clipboard" };
+          }
+          // 캡처 화면이 열렸다가 아무것도 없이 닫히면(Esc) 취소로 본다
+          if (goneAt && Date.now() - goneAt > 2500) throw new Error(CAP_CANCEL);
         }
       }
-      if (clipOk && n++ % 2 === 1) {
-        const [h, cnt] = (await PS.run(CLIP_PS(null), 10000).catch(() => "none 0")).trim().split(" ");
-        if (Number(cnt) > 0) { seenHost = true; goneAt = 0; } else if (seenHost && !goneAt) goneAt = Date.now();
-        if (h && h !== "none" && h !== base) {
-          await PS.run(CLIP_PS(clipOut), 10000);
-          found = { b64: await S.desktop.fs.readFile(clipOut, "base64"), mime: "image/png", from: "clipboard" };
-          break;
-        }
-        // 캡처 화면이 열렸다가 아무것도 없이 닫히면(Esc) 취소로 본다
-        if (goneAt && Date.now() - goneAt > 2500) throw new Error(CAP_CANCEL);
+      return null;
+    };
+    let found = null;
+    if (!pick) {
+      let sent = false;
+      try { sent = (await PS.run(SHOT_KEYS_PS, 10000)).trim() === "sent"; } catch (e) { Dbg.log("shot keys fail", errMsg(e)); }
+      Dbg.log("capture full", sent ? "keys sent" : "keys fail", dir || "-");
+      if (sent) found = await watch(5000, false);
+      if (found) {
+        PS.run(SHOT_RESTORE_PS, 10000).catch(() => {});
+        // 앱이 찍으려고 만든 파일은 휴지통으로 (사진 폴더가 쌓이지 않게)
+        if (found.path) S.desktop.shell.trashItem(found.path).catch((e) => Dbg.log("shot trash fail", errMsg(e)));
+      } else {
+        Dbg.log("capture full: nothing, fallback to pick");
+        toast("바로 찍기가 안 돼서 영역 고르기로 바꿀게요", 3500);
+        pick = true; renderAttach("capturing");
+        before = new Set(dir ? await pngNames(dir) : []);
+        if (clipOk) base = (await PS.run(CLIP_PS(null), 10000).catch(() => "none")).trim().split(" ")[0];
       }
+    }
+    if (pick) {
+      await PS.run("Start-Process 'ms-screenclip:'", 10000);
+      Dbg.log("capture pick", dir || "-", "clip", clipOk ? base : "off");
+      found = await watch(90000, true);
     }
     if (!found) throw new Error(CAP_CANCEL);
     let b64;
     try { b64 = await toJpeg(found.b64, found.mime); }
     catch { await sleep(600); b64 = await toJpeg(found.from === "file" ? found.b64 : await S.desktop.fs.readFile(clipOut, "base64"), found.mime); }
     if (tok.cancel) throw new Error(CAP_CANCEL);
-    Dbg.log("capture ok", found.from);
+    Dbg.log("capture ok", found.from, pick ? "pick" : "full");
     S.pendingImage = { b64, mime: "image/jpeg", at: Date.now() };
     renderAttach();
     return true;
@@ -705,6 +749,7 @@ async function captureToComposer() {
 }
 function renderAttach(state) {
   const a = $("#attach"); a.textContent = "";
+  if (state === "shooting") { a.append(el("span", { text: "지금 화면을 찍는 중…" })); return; }
   if (state === "capturing") { a.append(el("span", { text: "캡처할 영역을 골라 주세요… (Esc로 취소)" }), el("button", { class: "btn sm", text: "취소", onclick: () => { cancelCapture(); renderAttach(); } })); return; }
   const pc = S.pendingClip;
   if (pc && pc.text) {
@@ -835,7 +880,7 @@ function repaint() {
 
 /* ---------------- 원형 메뉴 (채팅 바에서 캐릭터 꾹 누르기) ---------------- */
 // 꾹 누른 채 항목 쪽으로 끌어서 놓으면 바로 실행, 그냥 놓으면 메뉴가 남아서 눌러 고를 수 있다
-const WHEEL = { R: 112, r: 42, mid: 78 };
+const FAN = { r0: 44, R: 160, rim: 26, btn: 19, gap: 52 };
 const WICON = {
   gear: '<circle class="l" cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.6M12 17.9v2.6M3.5 12h2.6M17.9 12h2.6M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/>',
   chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M12 8.6v5M9.5 11.1h5"/>',
@@ -856,43 +901,101 @@ const Wheel = {
       { label: S.settings.petWalk ? "가만히 있기" : "다시 돌아다니기", icon: "pin", on: !S.settings.petWalk, run: () => { S.settings.petWalk = !S.settings.petWalk; saveSettings(); Pet.set("idle", 2000); toast(S.settings.petWalk ? "다시 돌아다닐게요" : "여기 가만히 있을게요"); } },
     ];
   },
-  geom(i, n) { const step = (Math.PI * 2) / n, a0 = -Math.PI / 2 - step / 2 + i * step; return { a0, a1: a0 + step, am: a0 + step / 2 }; },
+  // 캐릭터가 붙은 쪽(아래·왼쪽·오른쪽·위)과 바 방향에 따라 부채꼴이 펼쳐지는 각도(도, 수학 방향: 0=오른쪽, 90=위)
+  // 위치는 캐릭터 그림의 실제 자리에서 계산하므로 캐릭터 모양·크기가 바뀌어도 그대로 맞는다
+  arc() {
+    const dock = Pet.dock || "bottom", left = !!Pet.barLeft;
+    if (dock === "left") return [80, -80];
+    if (dock === "right") return [100, 260];
+    if (dock === "top") return left ? [-95, -175] : [-85, -5];
+    return left ? [85, 172] : [95, 8];   // 아래: 위로 펼치되 바가 있는 쪽으로 기울임
+  },
+  // 부채꼴 크기: 버튼 사이가 FAN.gap 이상 되게
+  radius(n, a0, a1) { const span = Math.abs(a1 - a0) * Math.PI / 180; return Math.max(FAN.R, Math.ceil((FAN.gap * (n - 1)) / span)); },
+  // 캐릭터 가운데 (창 아래·왼쪽 기준). 창 높이가 바뀌어도 아래 기준이라 그대로다
+  hub() {
+    const r = $("#petCv").getBoundingClientRect();
+    return { x: r.left + r.width / 2, fromBottom: window.innerHeight - (r.top + r.height / 2), size: Math.max(r.width, r.height) };
+  },
+  needH() { if (!this.open || !this.g) return 0; return Math.ceil(this.g.fromBottom + this.g.R + FAN.rim + 34); },
   show(fromHold) {
     if (S.mode !== "bar") return;
-    const w = $("#wheel"), n = (this.items = this.list()).length, { R, r, mid } = WHEEL, C = 118;
-    const pt = (a, rad) => [C + Math.cos(a) * rad, C + Math.sin(a) * rad].map((v) => v.toFixed(2)).join(" ");
-    let svg = `<svg viewBox="0 0 236 236"><circle class="rim" cx="${C}" cy="${C}" r="${R + 3}"/>`;
-    this.items.forEach((it, i) => {
-      const { a0, a1, am } = this.geom(i, n);
-      svg += `<path class="seg" data-i="${i}" d="M ${pt(a0, R)} A ${R} ${R} 0 0 1 ${pt(a1, R)} L ${pt(a1, r)} A ${r} ${r} 0 0 0 ${pt(a0, r)} Z"/>`;
-      const [x, y] = [C + Math.cos(am) * mid, C + Math.sin(am) * mid];
-      svg += `<g class="ico${it.on ? " onx" : ""}" data-i="${i}" transform="translate(${(x - 12).toFixed(1)} ${(y - 12).toFixed(1)})"><circle class="ib" cx="12" cy="12" r="19"/>${WICON[it.icon]}</g>`;
-    });
-    svg += `<circle class="hub" cx="${C}" cy="${C}" r="${r - 4}"/><circle class="hubin" cx="${C}" cy="${C}" r="${r - 9}"/></svg>`;
-    w.innerHTML = svg;
-    const cv = el("canvas", { width: 48, height: 48 }); paintInto(cv, { happy: true }); w.append(cv, el("div", { class: "lab" }));
-    // 캐릭터 바로 위, 창 안쪽에
-    const left = Pet.barLeft ? null : Math.max(0, 36 - 118);
-    w.style.left = Pet.barLeft ? "auto" : left + "px"; w.style.right = Pet.barLeft ? "0px" : "auto";
+    const w = $("#wheel"), n = (this.items = this.list()).length;
+    const h = this.hub(); let [a0, a1] = this.arc();
+    const R = this.radius(n, a0, a1), r0 = Math.max(FAN.r0, h.size * 0.6), Ro = R + FAN.rim, W = window.innerWidth;
+    // 바깥 테두리가 창 왼쪽·오른쪽·아래로 나가면 안쪽으로 조금씩 돌린다
+    const fits = (s0, s1) => {
+      const st = (s1 - s0) / (n - 1), e0 = s0 - st / 2, e1 = s1 + st / 2;
+      for (let k = 0; k <= 24; k++) {
+        const d = (e0 + (e1 - e0) * k / 24) * Math.PI / 180;
+        const x = h.x + Math.cos(d) * Ro, up = h.fromBottom + Math.sin(d) * Ro;
+        if (x < 2 || x > W - 2 || up < 2) return false;
+      }
+      return true;
+    };
+    if (!fits(a0, a1)) {
+      for (let k = 1; k <= 45; k++) {
+        if (fits(a0 + k, a1 + k)) { a0 += k; a1 += k; break; }
+        if (fits(a0 - k, a1 - k)) { a0 -= k; a1 -= k; break; }
+      }
+    }
+    const step = (a1 - a0) / (n - 1);
+    this.g = { x: h.x, fromBottom: h.fromBottom, R, r0, Ro, a0, a1, step, n };
     this.open = true; this.hover = -1; this.fromHold = !!fromHold;
-    w.classList.add("on");
     Pet.lastWin = null; Pet.fitBar();
-    Dbg.log("wheel open", fromHold ? "hold" : "");
+    this.render();
+    Dbg.log("fan open", fromHold ? "hold" : "", JSON.stringify([Math.round(h.x), Math.round(h.fromBottom), a0, a1, R]));
   },
-  close() { if (!this.open) return; this.open = false; this.hover = -1; $("#wheel").classList.remove("on"); $("#wheel").textContent = ""; Pet.lastWin = null; Pet.fitBar(); },
+  // 창(=#wheel) 좌표로 그린다. 높이가 바뀌면 다시 그린다
+  render() {
+    if (!this.open) return;
+    const w = $("#wheel"), g = this.g, H = this.needH(), W = window.innerWidth;
+    w.style.height = H + "px"; w.classList.add("on");
+    const cx = g.x, cy = H - g.fromBottom, rad = (d) => d * Math.PI / 180;
+    const P = (d, r) => [cx + Math.cos(rad(d)) * r, cy - Math.sin(rad(d)) * r];
+    const f = (pt) => pt.map((v) => v.toFixed(1)).join(" ");
+    const sweep = g.a1 < g.a0 ? 1 : 0;  // 화면 좌표(y 아래)에서 각도가 줄면 시계 방향
+    const sector = (b0, b1, ri, ro) => `M ${f(P(b0, ro))} A ${ro} ${ro} 0 0 ${sweep} ${f(P(b1, ro))} L ${f(P(b1, ri))} A ${ri} ${ri} 0 0 ${1 - sweep} ${f(P(b0, ri))} Z`;
+    let svg = `<svg viewBox="0 0 ${W} ${H}"><g class="fan" style="transform-origin:${cx.toFixed(1)}px ${cy.toFixed(1)}px">`;
+    this.items.forEach((it, i) => {
+      const am = g.a0 + g.step * i, b0 = am - g.step / 2, b1 = am + g.step / 2;
+      svg += `<path class="seg" data-i="${i}" d="${sector(b0, b1, g.r0, g.Ro)}"/>`;
+    });
+    svg += `<path class="edge" d="M ${f(P(g.a0 - g.step / 2, g.Ro))} A ${g.Ro} ${g.Ro} 0 0 ${sweep} ${f(P(g.a1 + g.step / 2, g.Ro))}"/>`;
+    this.items.forEach((it, i) => {
+      const [x, y] = P(g.a0 + g.step * i, g.R - 6);
+      svg += `<g class="ico${it.on ? " onx" : ""}" data-i="${i}" transform="translate(${(x - 12).toFixed(1)} ${(y - 12).toFixed(1)})"><circle class="ib" cx="12" cy="12" r="${FAN.btn}"/>${WICON[it.icon]}</g>`;
+    });
+    svg += `</g></svg>`;
+    w.innerHTML = svg; w.append(el("div", { class: "lab" }));
+    const hv = this.hover; this.hover = -2; this.setHover(hv);
+  },
+  close() { if (!this.open) return; this.open = false; this.hover = -1; this.g = null; $("#wheel").classList.remove("on"); $("#wheel").textContent = ""; $("#wheel").style.height = ""; Pet.lastWin = null; Pet.fitBar(); },
+  // -1: 캐릭터 위(가운데), -2: 부채꼴 밖
   slotAt(x, y) {
-    const b = $("#wheel").getBoundingClientRect(); if (!b.width) return -2;
-    const k = b.width / 236, dx = (x - b.left) / k - 118, dy = (y - b.top) / k - 118, d = Math.hypot(dx, dy);
-    if (d < WHEEL.r - 4) return -1;           // 가운데
-    if (d > WHEEL.R + 26) return -2;          // 바깥
-    const n = this.items.length, step = (Math.PI * 2) / n;
-    let a = Math.atan2(dy, dx) + Math.PI / 2 + step / 2; a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    return Math.floor(a / step) % n;
+    const g = this.g, b = $("#wheel").getBoundingClientRect(); if (!g || !b.height) return -2;
+    const cx = b.left + g.x, cy = b.bottom - g.fromBottom, dx = x - cx, dy = cy - y, d = Math.hypot(dx, dy);
+    if (d < g.r0) return -1;
+    if (d > g.Ro + 18) return -2;
+    let a = Math.atan2(dy, dx) * 180 / Math.PI;
+    let best = -2, bd = 1e9;
+    for (let i = 0; i < g.n; i++) {
+      const am = g.a0 + g.step * i; let da = Math.abs(((a - am) % 360 + 540) % 360 - 180);
+      if (da < bd) { bd = da; best = i; }
+    }
+    return bd <= Math.abs(g.step) / 2 + 6 ? best : -2;
   },
   setHover(i) {
     if (i === this.hover) return; this.hover = i;
     for (const n of document.querySelectorAll("#wheel .seg, #wheel .ico")) n.classList.toggle("hot", +n.dataset.i === i);
-    const lab = $("#wheel .lab"); if (lab) lab.textContent = i >= 0 ? this.items[i].label : "";
+    const lab = $("#wheel .lab"); if (!lab) return;
+    lab.textContent = i >= 0 ? this.items[i].label : "";
+    if (i >= 0 && this.g) {
+      // 고른 칸 바깥쪽에 이름표 (창 밖으로 안 나가게)
+      const g = this.g, H = $("#wheel").offsetHeight, am = (g.a0 + g.step * i) * Math.PI / 180, rr = g.Ro + 16;
+      const x = g.x + Math.cos(am) * rr, y = H - g.fromBottom - Math.sin(am) * rr, hw = lab.offsetWidth / 2 + 4;
+      lab.style.left = Math.min(Math.max(x, hw), window.innerWidth - hw) + "px"; lab.style.top = Math.min(Math.max(y, 14), H - 14) + "px";
+    }
   },
   move(e) { if (this.open) this.setHover(Math.max(-1, this.slotAt(e.clientX, e.clientY))); },
   up(e) {
@@ -1219,7 +1322,7 @@ const Pet = {
     const want = has ? Math.min(msgs.scrollHeight + 22, PET.BARC) : 0;
     sc.style.height = has ? want + "px" : "";
     const m = this.minSize();
-    const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0), Wheel.open ? 80 + 236 + 6 : 0), W = Math.max(PET.BARW, m.w);
+    const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0), Wheel.needH()), W = Math.max(PET.BARW, m.w);
     const bx = this.barLeft ? this.x + PET.W - W : this.x;
     const r = { x: Math.round(bx), y: Math.round(this.ground + PET.H - H), width: W, height: H };
     if (this.lastWin && this.lastWin.y === r.y && this.lastWin.height === r.height && this.lastWin.x === r.x && this.lastWin.width === r.width) return;
@@ -2757,6 +2860,10 @@ function renderSettings() {
     el("div", { class: "line" }, el("kbd", { class: "k", text: HOTKEY_SCREEN }), el("span", { style: "flex:1", text: "지금 화면을 첨부하고 창 열기" }), hk(S.hotkeys.screen)),
     el("div", { class: "line" }, el("kbd", { class: "k", text: HOTKEY_CLIP }), el("span", { style: "flex:1", text: "복사한 글로 묻기 (번역·요약·다듬기·설명)" }), hk(S.hotkeys.clip)),
     el("div", { class: "line" }, el("kbd", { class: "k", text: "Esc" }), el("span", { style: "flex:1", text: "대화창 닫기 (캐릭터로 돌아가요)" })),
+    el("div", { class: "line" }, el("span", { class: "k", text: "화면 캡처" }),
+      el("div", { class: "seg", id: "capMode" }, [["full", "전체 화면 바로"], ["pick", "영역 고르기"]].map(([v, t]) =>
+        el("button", { class: (S.settings.captureMode || "full") === v ? "on" : "", text: t, onclick: () => { S.settings.captureMode = v; saveSettings(); renderSettings(); } })))),
+    el("div", { class: "small muted", text: (S.settings.captureMode || "full") === "full" ? "Windows의 Win+PrtScn으로 바로 찍어요. 안 되면 영역 고르기로 넘어가요. 찍은 파일은 휴지통으로 보내고 복사해 둔 글은 되돌려 놔요." : "Windows 캡처 도구가 열리면 찍을 영역을 골라요." }),
     tg("captureOnOpen", `${HOTKEY_MAIN}로 열 때도 화면 캡처부터 하기`),
     el("div", { class: "small muted", text: "완전히 끄려면 작업 표시줄 트레이의 클로드 아이콘을 오른쪽 클릭 → Exit." })));
 

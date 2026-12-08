@@ -36,6 +36,14 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   check(inrow[1] <= b.width - 72, "input sits left of the character");
   await p.setViewportSize({ width: b.width, height: b.height });
   await p.screenshot({ path: OUT + "/p1-bar-left.png" });
+  const fanInside = () => p.evaluate(() => [...document.querySelectorAll("#wheel .seg")].every((s) => { const r = s.getBoundingClientRect(); return r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; }));
+  await p.evaluate(() => Pet.barMenu());
+  b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height }); await p.waitForTimeout(200);
+  check(await fanInside(), "bar on the left: fan stays inside the window");
+  const leftFan = await p.evaluate(() => { const r = document.querySelector('#wheel .ico[data-i="5"]').getBoundingClientRect(), c = document.querySelector("#petCv").getBoundingClientRect(); return r.right < c.left; });
+  check(leftFan, "fan opens toward the bar (left)");
+  await p.screenshot({ path: OUT + "/p1b-fan-left.png" });
+  await p.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   await p.waitForFunction(() => S.mode === "pet");
   check(Math.abs((await p.evaluate(() => Pet.x)) - 1800) <= 1, "still at the same spot after closing");
@@ -60,21 +68,22 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   // 꾹 누르기 → 원형 메뉴, 바는 그대로
   await p.evaluate(() => { S.settings.petWalk = true; });
   await p.mouse.move(cv.x, cv.y); await p.mouse.down();
-  await p.waitForTimeout(700);
-  check(await p.evaluate(() => S.mode === "bar" && Wheel.open), "long press opens the radial menu");
+  await p.waitForTimeout(330);
+  check(await p.evaluate(() => S.mode === "bar" && Wheel.open), "long press (0.25s) opens the fan menu");
   const labels = await p.evaluate(() => Wheel.items.map((i) => i.label));
   check(JSON.stringify(labels) === JSON.stringify(["설정", "새 채팅", "지금 화면 캡처", "할 일", "숨기 (30분)", "가만히 있기"]), "menu items: " + labels);
   b = await p.evaluate(() => window.__bounds());
-  check(b.height >= 316 && b.y + b.height === 1040, "window grows to fit the wheel: " + JSON.stringify(b));
+  check(b.height >= await p.evaluate(() => Wheel.needH()) && b.y + b.height === 1040, "window fits the fan: " + JSON.stringify(b));
   await p.setViewportSize({ width: b.width, height: b.height });
   await p.waitForTimeout(150);
   await p.screenshot({ path: OUT + "/p3-wheel.png" });
+  check(await fanInside(), "bar on the right: fan stays inside the window");
   const slot = (i) => p.evaluate((i) => { const g = document.querySelector(`#wheel .ico[data-i="${i}"]`).getBoundingClientRect(); return { x: g.x + g.width / 2, y: g.y + g.height / 2 }; }, i);
   // 끌어서 '가만히 있기'에 놓기
   await p.evaluate(() => { S.settings.petWalk = true; });
   let sp = await slot(5);
   await p.mouse.move(sp.x, sp.y, { steps: 4 });
-  check((await p.textContent("#wheel .lab")) === "가만히 있기" && (await p.$$("#wheel .seg.hot")).length === 1, "hover highlights slot + label in center");
+  check((await p.textContent("#wheel .lab")) === "가만히 있기" && (await p.$$("#wheel .seg.hot")).length === 1, "hover highlights slot + shows its name");
   await p.screenshot({ path: OUT + "/p4-wheel-hover.png" });
   await p.mouse.up();
   await p.waitForTimeout(200);
@@ -83,7 +92,7 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   const nMsg = await p.$$eval(".msg", (x) => x.length);
   b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height });
   const cv1 = await p.evaluate(() => { const r = document.querySelector("#petCv").getBoundingClientRect(); return { x: r.x + 36, y: r.y + 50 }; });
-  await p.mouse.move(cv1.x, cv1.y); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up();
+  await p.mouse.move(cv1.x, cv1.y); await p.mouse.down(); await p.waitForTimeout(330); await p.mouse.up();
   await p.waitForTimeout(150);
   check(await p.evaluate(() => Wheel.open), "release without choosing keeps the wheel open");
   b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height }); await p.waitForTimeout(100);
@@ -92,7 +101,7 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   await p.waitForSelector("#attach img", { state: "attached", timeout: 8000 });
   check(await p.evaluate(() => S.mode === "bar" && !Wheel.open), "click on 화면 캡처 captures, bar stays");
   check((await p.$$eval(".msg", (x) => x.length)) === nMsg, "conversation kept after capture");
-  check(await p.evaluate(() => window.__log.includes("screenclip")), "used Windows snipping");
+  check(await p.evaluate(() => window.__log.includes("shot-keys") && !window.__log.includes("screenclip")), "captured the full screen directly (no snipping overlay)");
   await p.evaluate(() => { S.pendingImage = null; renderAttach(); });
   // Esc는 메뉴만 닫음
   await p.evaluate(() => Pet.barMenu());

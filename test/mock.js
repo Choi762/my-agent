@@ -55,6 +55,16 @@
       }, 700);
       return "";
     }
+    if (/CcKey/.test(code)) {
+      L("shot-keys");
+      if (window.__shotMode !== "none") setTimeout(() => {
+        if (window.__shotMode === "clipboard") window.__clipImg = fakeJpeg("png");
+        else files.set(norm(HOME + "/Pictures/Screenshots/스크린샷 " + Date.now() + ".png"), { b64: fakeJpeg("png") });
+        L("capture full taken");
+      }, 300);
+      return "sent";
+    }
+    if (/ccKeep/.test(code)) { L("clip-restore"); return "ok"; }
     if (/ContainsText\(\)/.test(code)) {
       L("clip-read", window.__clipKind || "text");
       if (window.__clipFail) throw new Error("clipboard blocked");
