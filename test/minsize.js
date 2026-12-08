@@ -10,6 +10,7 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   await pp.goto("file://" + require("path").resolve(__dirname, process.env.APP || "../index.html"));
   await pp.waitForFunction(() => document.documentElement.classList.contains("pet"));
   const fit = async () => { const b = await pp.evaluate(() => window.__bounds()); await pp.setViewportSize({ width: b.width, height: b.height }); return b; };
+  await pp.waitForTimeout(1400);   // 켠 직후 인사 말풍선이 뜬 뒤에 닫는다
   await pp.evaluate(() => { Pet.hush(); S.settings.petWalk = false; Pet.set("idle", 60000); });
   await pp.waitForTimeout(800);
   let b = await fit();

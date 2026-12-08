@@ -200,7 +200,7 @@ html.tp #app{background:var(--bg);border:1px solid var(--line);border-radius:12p
 html.pet #app{display:none}
 html.pet #petLayer{display:block}
 #petCv{position:absolute;width:var(--pw,72px);height:var(--ph,78px);image-rendering:pixelated;cursor:pointer;touch-action:none}
-#bubble{position:absolute;z-index:1;left:6px;right:6px;bottom:calc(var(--ph,78px) + 8px);display:none;background:#fbf7f0;color:#2b2622;border-radius:12px;
+#bubble{position:absolute;z-index:1;left:0;top:0;width:max-content;max-width:260px;word-break:keep-all;overflow-wrap:anywhere;display:none;background:#fbf7f0;color:#2b2622;border-radius:12px;
   padding:7px 11px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer}
 #bubble .bb{display:flex;gap:6px;margin-top:6px}
 #bubble .bb button{border:1px solid #d9cbbd;background:#fff;color:#2b2622;border-radius:8px;padding:1px 10px;font-size:12px}
@@ -320,7 +320,7 @@ const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC:
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v14";
+const APP_VER = "v15";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -346,6 +346,7 @@ const DEFAULT_SETTINGS = {
   birdSize: 1,               // 새 크기 1 | 2배
   branchL: 0.5,              // 왼쪽 끝 가지 높이 (작업 영역 위에서 비율)
   branchR: 0.62,             // 오른쪽 끝 가지 높이
+  branchMode: "random",      // 가지 높이: random(날아갈 때마다 다르게) | fixed(branchL/R 그대로)
   tavilyKey: "",             // 웹 검색 (없으면 DuckDuckGo)
   notifyWindows: true,       // 알림 시각에 Windows 알림도 보내기
   sesWatch: true,            // 이 PC의 다른 Claude Code 세션 지켜보기
@@ -483,6 +484,7 @@ function spriteCanvas(px, blink, bg) {
 function paintInto(canvas, blink) {
   const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (isBird() && BIRD_IMG.complete) { ctx.drawImage(birdIcon(canvas.width, null, blink), 0, 0); return; }
   const sc = Math.floor(canvas.width / 16); drawSprite(ctx, sc, Math.floor((canvas.width - sc * 16) / 2), Math.floor((canvas.height - sc * 16) / 2), blink);
 }
 function startBlink() {
@@ -492,10 +494,10 @@ function startBlink() {
 // 앱(작업 표시줄)·트레이 아이콘: 새를 고르면 새 얼굴, 아니면 주황 캐릭터
 const ICON_PNG = () => (isBird() && BIRD_IMG.complete ? birdIcon(256, "#2b2a27") : spriteCanvas(256, false, "#2b2a27")).toDataURL("image/png");
 const TRAY_PNG = () => (isBird() && BIRD_IMG.complete ? birdIcon(32, null) : spriteCanvas(32, false, null)).toDataURL("image/png");
-function birdIcon(px, bg) {
+function birdIcon(px, bg, closed) {
   const cell = document.createElement("canvas"); cell.width = cell.height = 64;
   const cx = cell.getContext("2d"); cx.imageSmoothingEnabled = false;
-  Bird.blit(cx, "perch", 0, 33, 54, false, 1);
+  Bird.blit(cx, "perch", closed ? 1 : 0, 33, 54, false, 1);
   const [x0, y0, n] = px <= 48 ? [18, 2, 32] : [12, 0, 48];   // 작은 아이콘은 머리만, 큰 아이콘은 머리·가슴
   const cv = document.createElement("canvas"); cv.width = cv.height = px;
   const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
@@ -565,9 +567,15 @@ const Bird = {
   },
   // 화면 왼쪽(L)·오른쪽(R) 끝 가지 위 발 자리
   branch(side) {
-    const a = Pet.area, d = side === "L" ? 0.5 : 0.62;
-    const fr = Math.min(0.85, Math.max(0.15, +S.settings[side === "L" ? "branchL" : "branchR"] || d));
+    const a = Pet.area, d = side === "L" ? 0.5 : 0.62, rt = S.settings.branchMode !== "fixed" && Pet.brFr && Pet.brFr[side];
+    const fr = Math.min(0.85, Math.max(0.15, rt || +S.settings[side === "L" ? "branchL" : "branchR"] || d));
     return { x: side === "L" ? a.x + this.FX : a.x + a.width - this.FX, y: Math.round(a.y + a.height * fr), kind: side };
+  },
+  // 날아갈 가지: "매번 다르게"면 이번 높이를 새로 고른다 (앉아 있는 가지는 그대로)
+  pickBranch(side) {
+    const P = Pet;
+    if (S.settings.branchMode !== "fixed" && P.perch !== side) P.brFr = { ...(P.brFr || {}), [side]: Math.round(rnd(0.22, 0.8) * 1000) / 1000 };
+    return this.branch(side);
   },
   feet() { const P = Pet; return { x: P.x + this.FX, y: P.y + PET.H - (P.perch ? this.UP : 0) }; },
   setFeet(x, y, perch) { const P = Pet; P.perch = perch || null; P.x = Math.round(x - this.FX); P.y = Math.round(y - PET.H + (P.perch ? this.UP : 0)); },
@@ -793,12 +801,12 @@ const Bird = {
     if (sleepy && Math.random() < 0.7) return P.set("sleep", rnd(60, 180) * 1000);
     const move = S.settings.petWalk, r = Math.random();
     if (P.perch) {
-      if (move && r < 0.45) return this.flyTo(Math.random() < 0.65 ? this.groundSpot(250) : this.branch(P.perch === "L" ? "R" : "L"));
+      if (move && r < 0.45) return this.flyTo(Math.random() < 0.65 ? this.groundSpot(250) : this.pickBranch(P.perch === "L" ? "R" : "L"));
       return P.set("idle", rnd(10, 30) * 1000);
     }
     if (move && r < 0.22) { if (Math.random() < 0.4) P.dir = -P.dir; this.walk(rnd(2500, 6000)); return; }
     if (move && r < 0.34) { if (Math.random() < 0.3) P.dir = -P.dir; this.hop(1 + Math.floor(Math.random() * 3)); return; }
-    if (move && r < 0.44) return this.flyTo(Math.random() < 0.7 ? this.branch(Math.random() < 0.5 ? "L" : "R") : this.groundSpot(300));
+    if (move && r < 0.44) return this.flyTo(Math.random() < 0.7 ? this.pickBranch(Math.random() < 0.5 ? "L" : "R") : this.groundSpot(300));
     if (r < 0.62) { P.set("look", rnd(1500, 3000)); P.turnAt = now + rnd(500, 1200); P.turnDir = -P.dir; return; }
     P.set("idle", rnd(3000, 9000));
   },
@@ -826,7 +834,8 @@ const Bird = {
     const gy = P.ground + PET.H, edge = 110 * this.m().z + 30, nearL = f.x - a.x < edge, nearR = a.x + a.width - f.x < edge, high = f.y < gy - 60;
     if (high && (nearL || nearR)) {
       const side = nearL ? "L" : "R";
-      S.settings[side === "L" ? "branchL" : "branchR"] = Math.round(Math.min(0.85, Math.max(0.15, (f.y - a.y) / a.height)) * 1000) / 1000; saveSettings();
+      const fr = Math.round(Math.min(0.85, Math.max(0.15, (f.y - a.y) / a.height)) * 1000) / 1000;
+      S.settings[side === "L" ? "branchL" : "branchR"] = fr; saveSettings(); P.brFr = { ...(P.brFr || {}), [side]: fr };
       return this.flyTo(this.branch(side), true);
     }
     if (f.y < gy - 3) {
@@ -1483,11 +1492,30 @@ const Pet = {
     if (S.settings.petTalk && now > this.nextTalk && !this.talkUntil && this.state !== "sleep") { this.nextTalk = now + rnd(30, 50) * 60000; const l = this.chatter(); if (l) this.say(l); }
     this.draw();
   },
-  minSize() { const m = S.settings.winMin || {}; return { w: m.w || 0, h: m.h || 0 }; },
+  // Windows가 강제하는 창 최소 크기 (배운 값). 비정상으로 큰 값(v14에서 날기 창 크기를 잘못 배운 것)은 버린다
+  minSize() {
+    const m = S.settings.winMin || {};
+    if (m.w > 320 || m.h > 420) { Dbg.log("winMin reset", JSON.stringify(m)); delete S.settings.winMin; saveSettings(); return { w: 0, h: 0 }; }
+    return { w: m.w || 0, h: m.h || 0 };
+  },
+  // 캐릭터 머리 꼭대기 (화면 좌표)
+  headY() { return isBird() ? Bird.feet().y - 52 * Bird.m().z : this.y + PET.H - 64; },
+  // 말풍선을 캐릭터 머리 위 가운데에 (창 안에서 넘치지 않게), 꼬리는 캐릭터를 가리킴
+  placeBubble(r) {
+    if (!this.talkUntil || !r) return;
+    const b = $("#bubble"), bw = this.bw || 240, bh = this.bh || 60, cx = this.x + PET.W / 2;
+    const left = Math.round(Math.max(4, Math.min(cx - bw / 2 - r.x, r.width - bw - 4)));
+    const top = Math.round(this.headY() - 10 - bh - r.y - (this.offY || 0));
+    b.style.left = left + "px"; b.style.top = Math.max(0, top) + "px";
+    b.style.setProperty("--tail", Math.round(Math.min(Math.max(cx - r.x - left, 14), bw - 14)) + "px");
+  },
   winRect() {
     if (isBird() && this.span) return this.span;
     const m = this.minSize();
-    const w = Math.max(this.talkUntil ? PET.BW : PET.W, m.w), h = Math.max(this.talkUntil ? this.talkH || PET.BH : PET.H, m.h);
+    // 말할 때: 말풍선 크기(글 양에 따라)만큼 창을 넓히고 머리 위로 높인다
+    let w = PET.W, h = PET.H;
+    if (this.talkUntil) { w = Math.max(PET.W, (this.bw || 240) + 12); h = Math.max(PET.H, Math.ceil(this.y + PET.H - (this.headY() - 12 - (this.bh || 60)))); }
+    w = Math.max(w, m.w); h = Math.max(h, m.h);
     const wx = Math.min(Math.max(this.x - (w - PET.W) / 2, this.area.x), this.area.x + this.area.width - w);
     // 최소 높이 때문에 창이 캐릭터보다 크면, 위로 끌 때 창이 화면 위로 못 나가니 창은 화면 안에 두고 캐릭터만 창 안에서 올라가게
     const wy = Math.max(this.y + PET.H - h, this.area.y);
@@ -1503,10 +1531,11 @@ const Pet = {
   // 창이 요청보다 크게 잡히면(최소 크기) 그 값을 기억해서 바닥 기준으로 다시 맞춘다
   async learn(req) {
     const b = await S.desktop.window.getBounds().catch(() => null);
-    if (!b || !req) return false;
+    // 그사이 다른 크기를 요청했으면(예: 날기 창) 비교하지 않는다
+    if (!b || !req || req !== this.lastWin || (this.span && req !== this.span)) return false;
     const m = this.minSize(); let changed = false;
-    if (b.height > req.height + 1 && b.height > m.h) { m.h = b.height; changed = true; }
-    if (b.width > req.width + 1 && b.width > m.w) { m.w = b.width; changed = true; }
+    if (b.height > req.height + 1 && b.height > m.h && b.height <= 420) { m.h = b.height; changed = true; }
+    if (b.width > req.width + 1 && b.width > m.w && b.width <= 320) { m.w = b.width; changed = true; }
     if (changed || b.width !== req.width || b.height !== req.height) Dbg.log("learn", JSON.stringify(req), "got", JSON.stringify(b), changed ? "min=" + JSON.stringify(m) : "");
     if (changed) { S.settings.winMin = m; saveSettings(); }
     return changed;
@@ -1517,7 +1546,7 @@ const Pet = {
     const cv = $("#petCv");
     if (isBird()) Bird.fit(r);
     else { cv.style.left = Math.round(this.x - r.x) + "px"; cv.style.top = Math.round(this.y - r.y - (this.offY || 0)) + "px"; }
-    $("#bubble").style.setProperty("--tail", Math.round(this.x - r.x + PET.W / 2 - 6) + "px");
+    this.placeBubble(r);
     const o = this.applied;
     if (isBird() && !force && o && o.x === r.x && o.y === r.y && o.width === r.width && o.height === r.height) return;
     if (this.moving && !force) { this.queued = r; return; }
@@ -1538,6 +1567,7 @@ const Pet = {
     if (off !== (this.offY || 0)) {
       Dbg.log("pet offset", off, "req", JSON.stringify(r), "got", JSON.stringify(b), "inner", window.innerWidth + "x" + window.innerHeight);
       this.offY = Math.abs(off) < 400 ? off : 0;
+      this.placeBubble(r);
       $("#petCv").style.top = (isBird() ? -Math.round(this.offY) : Math.round(this.y - r.y - this.offY)) + "px";
     }
   },
@@ -1682,6 +1712,8 @@ const Pet = {
     if (this.state === "sleep") this.set("idle", 3000);
     if (this.sticky) { this.jump = 6; if (document.visibilityState !== "visible") S.desktop.window.show().catch(() => {}); }
     document.documentElement.classList.add("talk");
+    b.style.left = "0px"; b.style.top = "0px";
+    const br = b.getBoundingClientRect(); this.bw = Math.ceil(zx(br.width)); this.bh = Math.ceil(zx(br.height));
     this.talkUntil = Date.now() + ms;
     this.sync(true);
   },
@@ -1732,6 +1764,7 @@ const Pet = {
       const W = Math.max(PET.BARW, this.minSize().w);
       this.barLeft = this.x + W > a.x + a.width && this.x + PET.W - W >= a.x;
       document.documentElement.classList.toggle("barL", this.barLeft);
+      if (isBird() && !this.perch) this.dir = this.barLeft ? -1 : 1;   // 새는 채팅 바 쪽을 본다
       // 바 반대쪽에 투명한 여백(부채꼴 메뉴 자리). 화면 끝이면 있는 만큼만
       this.pad = Math.max(0, Math.floor(Math.min(FAN.pad, this.barLeft ? a.x + a.width - (this.x + PET.W) : this.x - a.x)));
       document.documentElement.style.setProperty("--fanpad", this.pad + "px");
@@ -3820,6 +3853,16 @@ function renderSettings() {
     isBird() ? el("div", { class: "line" }, el("span", { class: "k", text: "새 크기" }),
       el("div", { class: "seg", id: "birdSize" }, [[1, "보통"], [2, "크게 (2배)"]].map(([v, t]) =>
         el("button", { class: (S.settings.birdSize === 2 ? 2 : 1) === v ? "on" : "", text: t, onclick: () => { S.settings.birdSize = v; Bird.setChar("bird"); renderSettings(); } })))) : null,
+    isBird() ? el("div", { class: "line" }, el("span", { class: "k", text: "가지 높이" }),
+      el("div", { class: "seg", id: "branchMode" }, [["random", "날아갈 때마다 다르게"], ["fixed", "정해 둔 높이"]].map(([v, t]) =>
+        el("button", { class: (S.settings.branchMode === "fixed" ? "fixed" : "random") === v ? "on" : "", text: t, onclick: () => { S.settings.branchMode = v; saveSettings(); renderSettings(); } })))) : null,
+    isBird() && S.settings.branchMode === "fixed" ? el("div", {}, ...[["L", "왼쪽 가지"], ["R", "오른쪽 가지"]].map(([sd, t]) => {
+      const key = sd === "L" ? "branchL" : "branchR", val = Math.round((+S.settings[key] || (sd === "L" ? 0.5 : 0.62)) * 100);
+      const out = el("span", { class: "small muted", text: "위에서 " + val + "%" });
+      return el("div", { class: "line" }, el("span", { class: "k", text: t }),
+        el("input", { type: "range", min: 15, max: 85, step: 1, value: val, style: "flex:1;accent-color:var(--accent)", oninput: (e) => { out.textContent = "위에서 " + e.target.value + "%"; },
+          onchange: (e) => { S.settings[key] = +e.target.value / 100; saveSettings(); if (Pet.perch === sd) Bird.settle(); } }), out);
+    })) : null,
     tg("petWalk", "돌아다니기 (끄면 제자리에 있어요)"),
     tg("petTalk", "가끔 말풍선으로 말 걸기 (인사, 유튜브 현황)"),
     el("div", { class: "small muted", text: canPet ? (S.transparent ? "캐릭터를 누르면 채팅 바가 떠요. 오른쪽 클릭은 메뉴(유튜브·설정·대화 기록), 끌면 옮겨져요." + (isBird() ? " 새는 작업 표시줄 위를 종종걸음·깡충 뛰고, 화면 왼쪽·오른쪽 끝 가지로 날아가 앉아요. 새를 끌어서 화면 끝 높은 곳에 놓으면 그 높이로 가지가 옮겨져요." : "") : "캐릭터는 앱을 한 번 껐다 켜면 나와요.") : "캐릭터는 설치된 앱에서 '창 모양' 권한이 있어야 나와요." })));

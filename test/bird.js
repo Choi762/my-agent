@@ -150,6 +150,36 @@ async function shot(p, name) {
   await shot(p, "b6-talk-branch.png");
   await p.evaluate(() => Pet.hush());
 
+  // 8b) 말풍선: 글 양에 맞는 크기, 줄바꿈, 머리 위 (바닥 가운데 / 오른쪽 끝 가지)
+  const bubbleAt = () => p.evaluate(() => {
+    const r = document.querySelector("#bubble").getBoundingClientRect(), b = window.__bounds(), f = Bird.feet();
+    return { l: b.x + r.left, r: b.x + r.right, t: b.y + r.top, btm: b.y + r.bottom, w: r.width, h: r.height, cx: Pet.x + PET.W / 2, head: Pet.headY(), win: b };
+  });
+  const okBubble = (q) => q.l >= q.win.x && q.r <= q.win.x + q.win.width && q.t >= q.win.y && q.btm <= q.head && q.btm >= q.head - 20 && q.l <= q.cx && q.r >= q.cx;
+  await p.evaluate(() => { Pet.state = "held"; Pet.perch = null; Pet.x = 900; Pet.y = Pet.ground; Bird.drop(); Pet.say("안녕", 30000); });
+  await p.waitForTimeout(300);
+  let q = await bubbleAt();
+  check(q.w < 90 && q.h < 40 && okBubble(q), "short words: small bubble right above the head " + JSON.stringify(q));
+  await shot(p, "b8-bubble-short.png");
+  const LONG = "오늘 올릴 영상 세 개 중에 두 개는 아직 자막 작업이 남아 있어요. 저녁 전에 한 번 확인해 보시는 건 어때요?";
+  await p.evaluate((t) => Pet.say(t, 30000), LONG);
+  await p.waitForTimeout(300);
+  q = await bubbleAt();
+  check(q.w <= 262 && q.w > 200 && q.h > 50 && okBubble(q), "long words: wraps into lines, max 260 wide, window grows to fit " + JSON.stringify(q));
+  await shot(p, "b9-bubble-long.png");
+  await p.evaluate(() => { Pet.hush(); S.settings.branchMode = "fixed"; return Bird.flyTo(Bird.pickBranch("R")); });
+  await p.waitForFunction(() => !Pet.fl, null, { timeout: 4000 });
+  await p.evaluate((t) => Pet.say(t, 30000), LONG);
+  await p.waitForTimeout(300);
+  q = await bubbleAt();
+  check(okBubble(q) && q.win.x + q.win.width === 1920, "on the right-edge branch the bubble stays on screen and points at the bird " + JSON.stringify(q));
+  await shot(p, "b10-bubble-branch.png");
+  await p.evaluate(() => Pet.hush());
+  // 가지 높이: 매번 다르게 / 정해 둔 높이
+  const hs = await p.evaluate(() => { S.settings.branchMode = "random"; Pet.perch = null; const a = []; for (let i = 0; i < 6; i++) a.push(Bird.pickBranch("L").y); S.settings.branchMode = "fixed"; S.settings.branchL = 0.4; a.push(Bird.pickBranch("L").y); return a; });
+  check(new Set(hs.slice(0, 6)).size >= 4 && hs.slice(0, 6).every((y) => y >= 0.2 * 1040 && y <= 0.82 * 1040) && hs[6] === 416, "branch height: random each flight (" + hs.slice(0, 6) + "), fixed = setting (" + hs[6] + ")");
+  await p.evaluate(() => { S.settings.branchMode = "random"; });
+
   // 9) 주황 캐릭터로 바꾸기 / 되돌리기
   await p.evaluate(() => Bird.setChar("claude"));
   await p.waitForTimeout(300);
@@ -164,6 +194,23 @@ async function shot(p, name) {
   await p.evaluate(() => Pet.set("sleep", 60000));
   await p.waitForTimeout(200);
   await shot(p, "b7-sleep.png");
+  check(p.errors.length === 0, "no page errors: " + p.errors.join(" | "));
+  await p.context().close();
+
+  // 9b) v14 버그: 날기 창 크기를 "창 최소 크기"로 잘못 배워 채팅 바가 커지고 밀리던 문제
+  p = await open(browser, `window.__presetFiles = { "C:/Users/tester/Documents/companion/settings.json": JSON.stringify({ petChar: "bird", winMin: { w: 1024, h: 477 } }) };`);
+  check(await p.evaluate(() => { const m = Pet.minSize(); return m.w <= 136 && m.h <= 302 && Dbg.lines.some((l) => l.includes("winMin reset")); }), "bad saved min size (1024x477) is thrown away");
+  await p.evaluate(() => { Pet.x = 900; Pet.y = Pet.ground; Pet.hush(); Pet.sync(true); return Bird.flyTo(Bird.pickBranch("R")); });   // 창 이동이 겹치게
+  await p.waitForFunction(() => !Pet.fl, null, { timeout: 4000 });
+  await p.waitForTimeout(300);
+  s = await st(p);
+  check(s.b.width <= 136 && s.b.height <= 302 && await p.evaluate(() => (S.settings.winMin || {}).w <= 136), "a flight never teaches a bigger min size; window small again after landing " + JSON.stringify(s.b));
+  await p.evaluate(() => { Pet.perch = null; Pet.x = 900; Pet.y = Pet.ground; return Pet.sync(true); });
+  await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(250);
+  s = await st(p);
+  const cvx = await p.evaluate(() => window.__bounds().x + document.querySelector("#petCv").getBoundingClientRect().left);
+  check(s.b.width === 540 + 170 && s.b.x === 900 - 170 && cvx === 900, "chat bar normal size and bird stays where it was " + JSON.stringify(s.b) + " bird x " + cvx);
+  await shot(p, "b11-bar-ground.png");
   check(p.errors.length === 0, "no page errors: " + p.errors.join(" | "));
   await p.context().close();
 

@@ -41,7 +41,8 @@ const bubble = (p) => p.evaluate(() => (document.documentElement.classList.conta
   check(t.find((x) => x.id === "tdaily").due === at(9, 0, 1), "missed daily rolled to tomorrow 09:00");
   check(!!t.find((x) => x.id === "tmiss1").firedAt && !t.find((x) => x.id === "tmiss1").done, "missed one-off marked fired but not done");
   const b1 = await p.evaluate(() => window.__bounds());
-  check(b1.height === 200 && b1.y + b1.height === 1040, "reminder bubble window taller for buttons: " + JSON.stringify(b1));
+  const bb1 = await p.evaluate(() => document.querySelector("#bubble").getBoundingClientRect().toJSON());
+  check(b1.height > 120 && bb1.top >= 0 && bb1.bottom < b1.height - 60 && b1.y + b1.height === 1040, "reminder bubble window grows to fit the buttons: " + JSON.stringify(b1) + " bubble " + JSON.stringify(bb1));
   await p.screenshot({ path: OUT + "/r1-missed.png" });
   // 잡담이 알림 말풍선을 덮지 않음
   await p.evaluate(() => Pet.say("잡담"));
