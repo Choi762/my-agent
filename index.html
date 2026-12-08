@@ -335,7 +335,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v23";
+const APP_VER = "v24";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -3892,7 +3892,9 @@ const SES_LIST_PS = (roots, hours) => [
   "$o -join \"`n\"",
 ].join("\n");
 
-// 2단계: 바뀐 파일만 읽기. json은 통째로, jsonl은 끝에서부터 거꾸로 읽어 user/assistant 줄 40개가 모일 때까지(최대 8MB).
+// 2단계: 바뀐 파일만 읽기. json은 통째로, jsonl은 끝에서부터 거꾸로 읽어 user/assistant 줄 40개가 모일 때까지.
+// 끝에서 256KB → 512KB → 1MB → 2MB 순서로 매번 새로 한 번씩만 읽는다(최대 2MB). 예전처럼 256KB마다 앞 조각을 다시 이어 붙이며 8MB까지 읽으면
+// 상주 PowerShell 메모리가 수백 MB로 불어난 채 남았다(v24).
 // 큰 줄(도구 결과 등)은 type·timestamp·도구 id만 남긴 짧은 줄로 바꿔서 보낸다. 출력은 줄마다 base64.
 const SES_TAIL_FN = [
   "$KEEPT = '^\\{\"type\":\"(custom-title|last-prompt|agent-name|summary)\"'",
@@ -3907,17 +3909,16 @@ const SES_TAIL_FN = [
   "function Tl($p, $known) {",
   "  $fs = [IO.File]::Open($p, 'Open', 'Read', 'ReadWrite, Delete')",
   "  try {",
-  "    $len = $fs.Length; $pos = $len; $acc = New-Object byte[] 0; $stop = [Math]::Max(0, [long]$known)",
+  "    $len = $fs.Length; $pos = $len; $stop = [Math]::Max(0, [long]$known)",
   "    $parts = @(); $first = 0",
-  "    while ($pos -gt $stop -and ($len - $pos) -lt 8MB) {",
-  "      $n = [Math]::Min(262144, $pos - $stop); $pos -= $n",
+  "    foreach ($want in @(256KB, 512KB, 1MB, 2MB)) {",
+  "      $n = [long][Math]::Min([long]$want, $len - $stop); if ($n -le 0) { break }; $pos = $len - $n",
   "      [void]$fs.Seek($pos, 'Begin'); $b = New-Object byte[] $n; $r = 0",
   "      while ($r -lt $n) { $k = $fs.Read($b, $r, $n - $r); if ($k -le 0) { break }; $r += $k }",
-  "      $nb = New-Object byte[] ($n + $acc.Length); [Buffer]::BlockCopy($b, 0, $nb, 0, $n); [Buffer]::BlockCopy($acc, 0, $nb, $n, $acc.Length); $acc = $nb",
-  "      $s = [Text.Encoding]::UTF8.GetString($acc); $parts = $s.Split([char]10)",
+  "      $parts = [Text.Encoding]::UTF8.GetString($b, 0, $r).Split([char]10); $b = $null",
   "      $first = $(if ($pos -gt $stop) { 1 } else { 0 })",
   "      $c = 0; for ($i = $first; $i -lt $parts.Length; $i++) { $l = $parts[$i]; if ($l.Length -lt 400000 -and $l.StartsWith('{\"parentUuid\"') -and $l -match '\"role\":\"(user|assistant)\"' -and -not ($l -match '\"isSidechain\":(true|false),\"attachment\":')) { $c++ } }",
-  "      if ($c -ge 40) { break }",
+  "      if ($c -ge 40 -or $pos -le $stop) { break }",
   "    }",
   "    $out = New-Object System.Collections.Generic.List[string]",
   "    $last = $parts.Length - 1; $used = $len",
@@ -3945,7 +3946,10 @@ const SES_READ_PS = (items) => [
   ...items.map((it) => it.kind === "D"
     ? `try { $o.Add('D' + $T + ${psStr(it.path)} + $T + [Convert]::ToBase64String([IO.File]::ReadAllBytes(${psStr(it.path)}))) } catch { $o.Add('E' + $T + ${psStr(it.path)} + $T + $_.Exception.Message) }`
     : `try { $o.Add('F' + $T + ${psStr(it.path)} + $T + (Tl ${psStr(it.path)} ${Math.max(0, it.from | 0)})) } catch { $o.Add('E' + $T + ${psStr(it.path)} + $T + $_.Exception.Message) }`),
-  "$o -join \"`n\"",
+  "$res = $o -join \"`n\"; $o = $null",
+  // 읽느라 커진 PowerShell 메모리를 바로 돌려준다 (큰 덩어리 영역까지 정리)
+  "[Runtime.GCSettings]::LargeObjectHeapCompactionMode = 'CompactOnce'; [GC]::Collect()",
+  "$res",
 ].join("\n");
 
 const Ses = {
