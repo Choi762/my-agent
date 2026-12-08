@@ -32,13 +32,13 @@ const FAKE_MCP = `
   } });`;
 const HOOK = `
   window.__sampleHook = async (last, h) => {
-    if (last.includes("오늘 일정")) { const a = await h.tryTool("apps", {}); window.__appsRes = a; const r = await h.tryTool("app_call", { app: "Google Calendar", tool: "list_events", input: { timeMin: "today" } }); window.__evRes = r; return h.say("오늘은 3시에 치과가 있어요."); }
-    if (last.includes("메일 보내")) { const r = await h.tryTool("app_call", { app: "gmail", tool: "send_message", input: { to: "a@example.com", subject: "안녕", body: "본문이에요" } }); window.__sendRes = r; return h.say("결과: " + JSON.stringify(r)); }
-    if (last.includes("메일 검색")) { const r = await h.tryTool("app_call", { app: "Gmail", tool: "search_threads", input: { query: "회의" } }); window.__searchRes = r; return h.say("찾았어요"); }
-    if (last.includes("메일 읽고 명령")) { await h.tryTool("app_call", { app: "Gmail", tool: "get_thread", input: { id: "t1" } }); const r = await h.tryTool("run_command", { command: "Get-ChildItem ~" }); window.__cmdRes = r; return h.say("끝"); }
-    if (last.includes("노션 찾기")) { const r = await h.tryTool("app_call", { app: "Notion", tool: "notion-search", input: { query: "x" } }); window.__notionRes = r; return h.say(String(r.error || r)); }
-    if (last.includes("없는 도구")) { const r = await h.tryTool("app_call", { app: "Gmail", tool: "delete_everything", input: {} }); window.__badRes = r; return h.say("x"); }
-    if (last.includes("도움말")) { window.__help1 = await h.tryTool("app_tool_help", { app: "Gmail", tool: "search_threads" }); window.__help2 = await h.tryTool("app_tool_help", { app: "구글 캘린더", tool: "list_events" }); return h.say("ok"); }
+    if (last.includes("오늘 일정")) { const a = await h.tryTool("apps", { action: "list" }); window.__appsRes = a; const r = await h.tryTool("apps", { action: "call", app: "Google Calendar", tool: "list_events", input: { timeMin: "today" } }); window.__evRes = r; return h.say("오늘은 3시에 치과가 있어요."); }
+    if (last.includes("메일 보내")) { const r = await h.tryTool("apps", { action: "call", app: "gmail", tool: "send_message", input: { to: "a@example.com", subject: "안녕", body: "본문이에요" } }); window.__sendRes = r; return h.say("결과: " + JSON.stringify(r)); }
+    if (last.includes("메일 검색")) { const r = await h.tryTool("apps", { action: "call", app: "Gmail", tool: "search_threads", input: { query: "회의" } }); window.__searchRes = r; return h.say("찾았어요"); }
+    if (last.includes("메일 읽고 명령")) { await h.tryTool("apps", { action: "call", app: "Gmail", tool: "get_thread", input: { id: "t1" } }); const r = await h.tryTool("run_command", { command: "Get-ChildItem ~" }); window.__cmdRes = r; return h.say("끝"); }
+    if (last.includes("노션 찾기")) { const r = await h.tryTool("apps", { action: "call", app: "Notion", tool: "notion-search", input: { query: "x" } }); window.__notionRes = r; return h.say(String(r.error || r)); }
+    if (last.includes("없는 도구")) { const r = await h.tryTool("apps", { action: "call", app: "Gmail", tool: "delete_everything", input: {} }); window.__badRes = r; return h.say("x"); }
+    if (last.includes("도움말")) { window.__help1 = await h.tryTool("apps", { action: "help", app: "Gmail", tool: "search_threads" }); window.__help2 = await h.tryTool("apps", { action: "help", app: "구글 캘린더", tool: "list_events" }); return h.say("ok"); }
     return null;
   };`;
 
@@ -63,7 +63,7 @@ const HOOK = `
   // 1) 읽기: 확인 카드 없이 바로
   await ask("오늘 일정 알려줘"); await idle(p);
   const sm = await p.evaluate(() => window.__lastSample);
-  check(["apps", "app_tool_help", "app_call"].every((n) => sm.opts.tools.includes(n)), "app tools given to Claude");
+  check(sm.opts.tools.includes("apps") && sm.opts.tools.length <= 16, "apps tool given, total tools <= 16: " + sm.opts.tools.length);
   const pre = sm.input[0].content;
   check(pre.includes("연결된 프로그램: Gmail, 구글 캘린더, 노션(다시 로그인 필요)") && pre.includes("연결 안 됨: 구글 드라이브"), "prompt lists connected apps");
   const appsRes = await p.evaluate(() => window.__appsRes);
@@ -98,7 +98,7 @@ const HOOK = `
   check(await p.evaluate(() => String(window.__badRes.error).includes("쓸 수 있는 것") && !window.__calls.some((c) => c.t === "delete_everything")), "undeclared tool refused");
   await ask("도움말"); await idle(p);
   check(await p.evaluate(() => window.__help1.input && window.__help1.input.properties.query), "tool help returns schema");
-  check(await p.evaluate(() => typeof window.__help2 === "string" && window.__help2.includes("app_call")), "help before consent explains");
+  check(await p.evaluate(() => typeof window.__help2 === "string" && window.__help2.includes("call")), "help before consent explains");
   // 6) 설정 화면
   await p.evaluate(() => openUI("set"));
   await p.waitForSelector("#setScroll h3");
@@ -107,6 +107,14 @@ const HOOK = `
   await p.setViewportSize({ width: 440, height: 640 });
   await p.evaluate(() => { const h = [...document.querySelectorAll("#setScroll h3")].find((x) => x.textContent === "연결된 프로그램"); h.scrollIntoView(); });
   await p.screenshot({ path: OUT + "/a2-settings.png" });
+  // 도구가 16개를 넘으면 more_tools로 묶임
+  const fold = await p.evaluate(async () => {
+    const T = Array.from({ length: 20 }, (_, i) => ({ name: "t" + i, description: "d" + i, inputSchema: { type: "object", properties: {} }, execute: async () => "r" + i }));
+    T.push({ name: "forget", description: "f", inputSchema: { type: "object", properties: { match: { type: "string" } } }, execute: async (i) => "forgot " + i.match });
+    const out = foldTools(T); const m = out.find((t) => t.name === "more_tools");
+    return { n: out.length, names: out.map((t) => t.name), more: m && m.inputSchema.properties.tool.enum, r: m && await m.execute({ tool: "forget", input: { match: "x" } }) };
+  });
+  check(fold.n === 16 && fold.more.includes("forget") && fold.r === "forgot x" && fold.names[0] === "t0", "foldTools keeps 16 and dispatches: " + JSON.stringify(fold.more));
   check(errors.length === 0, "no page errors: " + errors.join(" | "));
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");

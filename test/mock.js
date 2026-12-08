@@ -289,6 +289,7 @@
   const sample = async (input, opts = {}) => {
     window.__lastSample = { input, opts: { ...opts, tools: (opts.tools || []).map((t) => t.name), images: (opts.images || []).length } };
     L("sample", input.length, (opts.tools || []).length, (opts.images || []).length, opts.modelTier);
+    if ((opts.tools || []).length > 16) { const e = new Error(`at most 16 tools per call (got ${opts.tools.length})`); e.code = "invalid_argument"; throw e; }   // 실제 런타임 한도
     const last = input[input.length - 1].content;
     opts.onText && opts.onText({ text: "Thinking...", delta: "" });
     const say = async (t) => ({ text: await stream(opts, t), truncated: false });
