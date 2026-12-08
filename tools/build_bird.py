@@ -10,14 +10,15 @@ ROOT = os.path.dirname(HERE)
 V2 = SRC + '/bird3d/v2'
 meta = json.load(open(V2 + '/bird3d-anims.json'))
 
-from bird_art import eye_closed, lift_tail, breathe
+from bird_art import eye_closed, lift_tail, breathe, shorten_beak
 
 frames = {}   # 이름 -> [(그림, 기준점)]
 def add(name, ims, anchor):
     frames[name] = [(im.convert('RGBA'), tuple(anchor)) for im in ims]
 for n in ['walk', 'hop', 'takeoff', 'flycycle', 'glide', 'landing']:
     m = meta[n]
-    add(n, [Image.open('%s/%s_%d.png' % (V2, n, i)) for i in range(m['frames'])], m['anchor'])
+    # 3D 그림은 부리가 1~2px 길어 앉은 그림 길이(눈→부리 끝 25px)에 맞춘다 (2026-12-08 사용자: 날 때 부리가 길어 보임)
+    add(n, [shorten_beak(Image.open('%s/%s_%d.png' % (V2, n, i)).convert('RGBA')) for i in range(m['frames'])], m['anchor'])
 perch = Image.open(SRC + '/pixellab/bird1-nobranch.png').convert('RGBA')
 add('perch', [perch, eye_closed(perch)], (33, 54))           # 가지 위 기본 모습 (v3 #1), [1] = 눈 감음
 stand = lift_tail(perch)

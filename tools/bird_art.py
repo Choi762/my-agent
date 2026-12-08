@@ -56,3 +56,26 @@ def breathe(im, cut=47):
             if p[x, y][3] or y + 1 <= cut: o[x, y + 1] = p[x, y]
     for x in range(W): o[x, 0] = (0, 0, 0, 0)
     return out
+
+
+def eye_center(im):
+    p = im.load(); W, H = im.size
+    wh = [(x, y) for y in range(H) for x in range(W) if p[x, y][3] and sum(p[x, y][:3]) > 690]
+    if not wh: return None
+    return sum(a for a, _ in wh) / len(wh), sum(b for _, b in wh) / len(wh)
+
+
+def shorten_beak(im, target=25, cut=12):
+    """3D로 뽑은 그림의 부리를 앉은 그림(눈 중심→부리 끝 25px)과 같은 길이로: 머리 앞(눈+cut) 바로 뒤 몇 칸을 빼고 끝을 당긴다."""
+    e = eye_center(im)
+    if not e: return im
+    p = im.load(); W, H = im.size; ex, ey = e
+    rows = [y for y in range(max(0, int(ey) - 6), min(H, int(ey) + 8)) if any(p[x, y][3] for x in range(int(ex + cut), W))]
+    if not rows: return im
+    tip = max(x for y in rows for x in range(W) if p[x, y][3])
+    n = int(round(tip - ex - target))
+    if n <= 0: return im
+    out = im.copy(); o = out.load(); c0 = int(ex + cut)
+    for y in rows:
+        for x in range(c0, W): o[x, y] = p[x + n, y] if x + n < W else (0, 0, 0, 0)
+    return out
