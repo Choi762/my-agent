@@ -70,7 +70,9 @@ html[data-theme=glass]{
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-  font:var(--fs,14px)/1.6 var(--font);color-scheme:var(--scheme);overflow:hidden}
+  font:var(--fs,14px)/1.6 var(--font);overflow:hidden}
+/* color-scheme 은 html(루트)에 두면 안 됨: 루트가 dark 면 Chromium이 투명 창 바탕을 어둡게 칠해 창 전체가 보임 (v26 버그). 안쪽 요소에만 */
+#app,#petLayer,#wheel,#toast{color-scheme:var(--scheme)}
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:var(--accent2)}
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -639,7 +641,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v26";
+const APP_VER = "v26.1";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
