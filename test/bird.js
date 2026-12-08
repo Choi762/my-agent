@@ -267,6 +267,22 @@ async function shot(p, name) {
   check(cs.every((c) => near(c0, c, 1)), "opening the chat bar: the bird never jumps on screen " + JSON.stringify([c0, ...cs.filter((c) => !near(c0, c, 1))].slice(0, 3)));
   await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(400);
   check(near(c0, await scr(), 1), "closing the chat bar: bird back in the same spot");
+  // 큰 창에서 세션 화면을 연 뒤(알림 "보기") 채팅 바를 열어도 세션 화면이 바 밑에 겹치지 않아야 함
+  await p.evaluate(() => openUI("ses")); await p.waitForTimeout(300);
+  await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
+  await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(300);
+  const sesVis = await p.evaluate(() => [...document.querySelectorAll('[id^="v-"]')].filter((v) => getComputedStyle(v).display !== "none").map((v) => v.id));
+  check(sesVis.join() === "v-chat", "chat bar after the sessions screen: only the chat view shows (" + sesVis + ")");
+  await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
+  // 높은 가지에서 채팅 바: 창은 화면 위로 못 나가도 새는 제 높이 그대로
+  await p.evaluate(() => { S.settings.branchMode = "fixed"; S.settings.branchR = 0.25; const b = Bird.branch("R"); Bird.setFeet(b.x, b.y, "R"); Pet.dir = -1; return Pet.sync(true); });
+  await p.waitForTimeout(200);
+  const h0 = await scr();
+  await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(300);
+  const h1 = await scr();
+  check(h0 && h1 && Math.abs(h0.b - h1.b) <= 1 && Math.abs(h0.t - h1.t) <= 1, "high branch: opening the chat bar keeps the bird at its height " + JSON.stringify([h0, h1]));
+  await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
+  await p.evaluate(() => { S.settings.branchMode = "random"; Pet.perch = null; Pet.y = Pet.ground; return Pet.sync(true); });
   // 들고 있을 때: 날갯짓 없이 가만히 (그림이 바뀌지 않음)
   await p.evaluate(() => { Pet.drag = { moved: true }; Pet.state = "held"; Pet.perch = null; Pet.x = 700; Pet.y = 500; Pet.sync(true); });
   const hp = [];

@@ -216,8 +216,8 @@ html.pet #petLayer{display:block}
 #bubble::after{content:"";position:absolute;bottom:-7px;left:var(--tail,50%);margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fbf7f0}
 html.pet.talk #bubble{display:block}
 /* 채팅 바 모드: 캐릭터 옆 입력 바 하나, 답은 위로 자라남 */
-html.bar #app{background:transparent;border:0;justify-content:flex-end;position:fixed;inset:0;height:auto}
-html.bar #bar,html.bar #banner,html.bar #quick,html.bar #v-yt,html.bar #v-set,html.bar #v-todo{display:none}
+html.bar #app{background:transparent;border:0;justify-content:flex-end;position:fixed;inset:0 0 var(--barlift,0px) 0;height:auto}
+html.bar #bar,html.bar #banner,html.bar #quick,html.bar #v-yt,html.bar #v-set,html.bar #v-todo,html.bar #v-ses{display:none}
 html.bar main{flex:0 0 auto}
 html.bar #v-chat{position:static;display:flex}
 html.bar #chatScroll{display:none;flex:none;margin:0 0 6px calc(var(--pw,72px) + 6px + var(--fanpad,0px));background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -225,7 +225,7 @@ html.bar #chatScroll.has{display:block}
 html.bar #composer{margin-left:calc(var(--pw,72px) + 6px + var(--fanpad,0px));border:0;background:transparent;padding:0 0 8px}
 html.bar .inrow{box-shadow:0 3px 12px rgba(0,0,0,.45);border-color:#5a4a40}
 html.bar #attach{background:var(--bg);border-radius:9px;padding:5px 8px;border:1px solid var(--line)}
-html.bar #petLayer{display:block;inset:auto;left:var(--fanpad,0px);bottom:0;width:var(--pw,72px);height:var(--ph,78px)}
+html.bar #petLayer{display:block;inset:auto;left:var(--fanpad,0px);bottom:var(--barlift,0px);width:var(--pw,72px);height:var(--ph,78px)}
 html.bar #petCv{left:0!important;top:0!important}
 html.bar.barL #petLayer{left:auto;right:var(--fanpad,0px)}
 html.bar.barL #chatScroll{margin:0 calc(var(--pw,72px) + 6px + var(--fanpad,0px)) 6px 0}
@@ -335,7 +335,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v17";
+const APP_VER = "v18";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -1819,7 +1819,8 @@ const Pet = {
       const root = document.documentElement;
       S.mode = "bar"; root.classList.remove("pet", "talk"); root.classList.add("bar");
       S.view = "chat"; $("#messages").textContent = "";
-      $("#v-chat").classList.add("on"); $("#v-yt").classList.remove("on"); $("#v-set").classList.remove("on"); $("#v-todo").classList.remove("on");
+      // 채팅 바에선 대화 화면만 (큰 창에서 열었던 세션·할 일 화면 등이 바 밑에 겹치지 않게)
+      for (const v of document.querySelectorAll('[id^="v-"]')) v.classList.toggle("on", v.id === "v-chat");
       $("#composer").style.display = "";
       this.draw();
       if (!isBird()) this.lastWin = null;   // 새는 이미 옮긴 창과 같으면 다시 옮기지 않음
@@ -1864,7 +1865,10 @@ const Pet = {
     const m = this.minSize();
     const H = Math.max(PET.H, m.h, h, Wheel.needH(), Voice.listening || Voice.speaking ? PET.H + 26 : 0), pad = this.pad || 0, W = Math.max(PET.BARW, m.w) + pad;
     const bx = this.barLeft ? this.x + PET.W + pad - W : this.x - pad;
-    return { x: Math.round(bx), y: Math.round(this.y + PET.H - H), width: W, height: H };
+    // 새가 높은 가지에 있으면 창이 화면 위로 나가지 못하니, 창은 화면 안에 두고 새·바를 창 바닥에서 그만큼 띄운다
+    const y = Math.round(this.y + PET.H - H), top = this.area ? Math.round(this.area.y) : y, lift = Math.max(0, top - y);
+    document.documentElement.style.setProperty("--barlift", lift + "px");
+    return { x: Math.round(bx), y: y + lift, width: W, height: H };
   },
   async toPanel(view) {
     if (view) switchView(view);
