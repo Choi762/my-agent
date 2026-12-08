@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>클로드 비서</title>
-<meta name="claude:search" content="Windows 데스크톱에 설치해 쓰는 개인 비서 앱이에요. 작업 표시줄 위를 걷고 화면 양쪽 끝 나뭇가지로 날아가 앉는 도트 새 캐릭터를 누르거나 단축키로 채팅 바를 열어 질문하고, 말로 묻고, 웹 검색, 메일·일정·노션 같은 연결된 프로그램, 할 일 알림, 복사한 글 번역·요약, 화면 캡처 질문을 할 수 있어요. 밤·낮·도트·유리·오로라·네온 등 13가지 테마와 파티클·잔상·글로우 이펙트, 저사양 모드를 고를 수 있는 데스크톱 펫·어시스턴트예요.">
+<meta name="claude:search" content="Windows 데스크톱에 설치해 쓰는 개인 비서 앱이에요. 작업 표시줄 위를 걷고 화면 양쪽 끝 나뭇가지로 날아가 앉는 도트 새 캐릭터를 누르거나 단축키로 채팅 바를 열어 질문하고, 말로 묻고, 웹 검색, 메일·일정·노션 같은 연결된 프로그램, 할 일 알림, 복사한 글 번역·요약, 화면 캡처 질문을 할 수 있어요. 밤·낮·도트·유리·오로라·네온 등 13가지 테마와 파티클·글로우 이펙트, 저사양 모드를 고를 수 있는 데스크톱 펫·어시스턴트예요.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","overlay","shortcuts","menu-bar","notifications"]}</script>
 <style>
 /* 테마: html[data-theme] 가 색·글꼴·모서리·그림자를 정한다. 저사양: html.lite
@@ -641,7 +641,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v27";
+const APP_VER = "v27.1";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -679,7 +679,7 @@ const DEFAULT_SETTINGS = {
   voiceName: "",             // Claude 목소리 (buttery|airy|glassy|rounded, ""=Claude 설정 그대로)
   voiceRate: 1,              // 읽는 빠르기 0.7~1.5
   theme: "night",            // 모양: night | day | pixel | forest | glass (v26)
-  fx: true,                  // 이펙트 (내려앉을 때 먼지, 날 때 깃털·잔상, 알림 반짝임 등)
+  fx: true,                  // 이펙트 (내려앉을 때 먼지, 날 때 깃털, 알림 반짝임 등)
   lite: false,               // 저사양 모드: 이펙트·그림자·반투명·애니메이션 끄고 새 그리기 횟수·세션 확인 줄임
 };
 
@@ -719,21 +719,21 @@ const Tilt = {
 
 /* ---------------- 테마 (v26) ----------------
    색·글꼴·모서리·그림자는 CSS(html[data-theme]), 여기엔 이름·설명·설정 미리보기 색·새 이펙트 모양만.
-   fx: "soft"(동그란 빛 알갱이) | "pixel"(네모 도트), trail: 날 때 남는 잔상 개수, glow: 알갱이가 은은히 빛남 */
+   fx: "soft"(동그란 빛 알갱이) | "pixel"(네모 도트), glow: 알갱이가 은은히 빛남 */
 const THEMES = [
-  { id: "night", name: "밤", desc: "따뜻한 어둠 (기본)", pv: ["#262624", "#2f2e2b", "#d97757", "#fbf7f0"], fx: "soft", trail: 0, sp: ["#ffd2bf", "#f5c463"], du: ["#e2d6c0", "#b8ab94"] },
-  { id: "day", name: "낮", desc: "밝은 종이", pv: ["#fbf9f5", "#f3efe8", "#c4613f", "#ffffff"], fx: "soft", trail: 0, sp: ["#e08a5e", "#f2c14e"], du: ["#b9ab92", "#9b8d74"] },
-  { id: "pixel", name: "도트", desc: "게임 창·네모 도트 효과", pv: ["#1d1f36", "#272a4a", "#f2c14e", "#f8f3e3"], fx: "pixel", trail: 2, sp: ["#ffd877", "#f3eedf"], du: ["#d8d0b8", "#a9a28e"] },
-  { id: "forest", name: "숲", desc: "벌잡이새 색·반딧불", pv: ["#13241c", "#1a3026", "#e9b949", "#3fb8af"], fx: "soft", trail: 2, glow: 1, amb: "firefly", sp: ["#f3cf6d", "#7fe3d9"], du: ["#cbd8b0", "#a9bb8c"] },
-  { id: "pop", name: "팝", desc: "원색·굵은 그림자·입체", pv: ["#ffffff", "#ffe14a", "#1f5eff", "#ff3b30"], fx: "pixel", trail: 0, flags: ["tilt"], kin: "pop", sp: ["#ff3b30", "#1f5eff", "#ffe14a"], du: ["#111111", "#555555"] },
-  { id: "glass", name: "유리", desc: "젖빛 유리·도는 반사광", pv: ["#171b26", "#2b3246", "#8fb4ff", "#eef2fa"], fx: "soft", trail: 4, glow: 1, flags: ["surf", "grain", "refr", "rim", "blur"], kin: "rise", sp: ["#cfe0ff", "#ffffff"], du: ["#dfe8ff", "#b7ceff"] },
-  { id: "aurora", name: "오로라", desc: "흐르는 색·일렁임", pv: ["#15122b", "#ff7ab6", "#7684ff", "#48d6c4"], fx: "soft", trail: 3, glow: 1, flags: ["surf", "mesh", "liquid"], kin: "rise", amb: "mote", sp: ["#ffa6cd", "#a9b4ff", "#8ff0e0"], du: ["#e9e2ff", "#c4b8ff"] },
-  { id: "neon", name: "네온", desc: "빛나는 선·스캔라인·글리치", pv: ["#07080d", "#0f1119", "#ff4fd8", "#3ef0ff"], fx: "soft", trail: 3, glow: 1, flags: ["surf", "scan", "band", "glitch"], kin: "flick", sp: ["#ff4fd8", "#3ef0ff"], du: ["#3ef0ff", "#ff8de8"] },
-  { id: "sunset", name: "노을", desc: "따뜻한 빛·반사광", pv: ["#24131a", "#ff5e62", "#ffaa46", "#8c46a0"], fx: "soft", trail: 2, glow: 1, flags: ["surf", "mesh", "refr", "rim"], kin: "rise", amb: "mote", sp: ["#ffd166", "#ffb27d"], du: ["#ffd9c2", "#e8a88c"] },
-  { id: "ocean", name: "바다", desc: "깊은 물·물결·거품", pv: ["#06182a", "#1e8cc8", "#43d1e8", "#28c8be"], fx: "soft", trail: 3, glow: 1, flags: ["surf", "mesh", "liquid", "grain", "blur"], kin: "rise", amb: "bubble", sp: ["#8ae6f5", "#ffffff"], du: ["#cfefff", "#8fc8e0"] },
-  { id: "sakura", name: "벚꽃", desc: "밝은 분홍·꽃잎", pv: ["#fff7fa", "#ffbed6", "#e0679a", "#ffe0ec"], fx: "soft", trail: 0, flags: ["surf", "mesh", "refr"], kin: "rise", amb: "petal", sp: ["#ff9fc4", "#ffd1e2"], du: ["#e9c9d4", "#d6a9ba"] },
-  { id: "terminal", name: "터미널", desc: "초록 화면·스캔라인", pv: ["#030a06", "#07140c", "#39ff88", "#14381f"], fx: "pixel", trail: 2, flags: ["surf", "scan", "band", "glitch"], kin: "flick", sp: ["#39ff88", "#b6ffd2"], du: ["#39ff88", "#1f9a52"] },
-  { id: "holo", name: "홀로그램", desc: "무지개 반사·스캔라인", pv: ["#12131c", "#9fe8ff", "#d6a8ff", "#ffc3e1"], fx: "soft", trail: 4, glow: 1, flags: ["surf", "grain", "mesh", "rim", "scan", "glitch"], kin: "rise", sp: ["#9fe8ff", "#ffc3e1", "#d6a8ff"], du: ["#e6e0ff", "#bfe9ff"] },
+  { id: "night", name: "밤", desc: "따뜻한 어둠 (기본)", pv: ["#262624", "#2f2e2b", "#d97757", "#fbf7f0"], fx: "soft", sp: ["#ffd2bf", "#f5c463"], du: ["#e2d6c0", "#b8ab94"] },
+  { id: "day", name: "낮", desc: "밝은 종이", pv: ["#fbf9f5", "#f3efe8", "#c4613f", "#ffffff"], fx: "soft", sp: ["#e08a5e", "#f2c14e"], du: ["#b9ab92", "#9b8d74"] },
+  { id: "pixel", name: "도트", desc: "게임 창·네모 도트 효과", pv: ["#1d1f36", "#272a4a", "#f2c14e", "#f8f3e3"], fx: "pixel", sp: ["#ffd877", "#f3eedf"], du: ["#d8d0b8", "#a9a28e"] },
+  { id: "forest", name: "숲", desc: "벌잡이새 색·반딧불", pv: ["#13241c", "#1a3026", "#e9b949", "#3fb8af"], fx: "soft", glow: 1, amb: "firefly", sp: ["#f3cf6d", "#7fe3d9"], du: ["#cbd8b0", "#a9bb8c"] },
+  { id: "pop", name: "팝", desc: "원색·굵은 그림자·입체", pv: ["#ffffff", "#ffe14a", "#1f5eff", "#ff3b30"], fx: "pixel", flags: ["tilt"], kin: "pop", sp: ["#ff3b30", "#1f5eff", "#ffe14a"], du: ["#111111", "#555555"] },
+  { id: "glass", name: "유리", desc: "젖빛 유리·도는 반사광", pv: ["#171b26", "#2b3246", "#8fb4ff", "#eef2fa"], fx: "soft", glow: 1, flags: ["surf", "grain", "refr", "rim", "blur"], kin: "rise", sp: ["#cfe0ff", "#ffffff"], du: ["#dfe8ff", "#b7ceff"] },
+  { id: "aurora", name: "오로라", desc: "흐르는 색·일렁임", pv: ["#15122b", "#ff7ab6", "#7684ff", "#48d6c4"], fx: "soft", glow: 1, flags: ["surf", "mesh", "liquid"], kin: "rise", amb: "mote", sp: ["#ffa6cd", "#a9b4ff", "#8ff0e0"], du: ["#e9e2ff", "#c4b8ff"] },
+  { id: "neon", name: "네온", desc: "빛나는 선·스캔라인·글리치", pv: ["#07080d", "#0f1119", "#ff4fd8", "#3ef0ff"], fx: "soft", glow: 1, flags: ["surf", "scan", "band", "glitch"], kin: "flick", sp: ["#ff4fd8", "#3ef0ff"], du: ["#3ef0ff", "#ff8de8"] },
+  { id: "sunset", name: "노을", desc: "따뜻한 빛·반사광", pv: ["#24131a", "#ff5e62", "#ffaa46", "#8c46a0"], fx: "soft", glow: 1, flags: ["surf", "mesh", "refr", "rim"], kin: "rise", amb: "mote", sp: ["#ffd166", "#ffb27d"], du: ["#ffd9c2", "#e8a88c"] },
+  { id: "ocean", name: "바다", desc: "깊은 물·물결·거품", pv: ["#06182a", "#1e8cc8", "#43d1e8", "#28c8be"], fx: "soft", glow: 1, flags: ["surf", "mesh", "liquid", "grain", "blur"], kin: "rise", amb: "bubble", sp: ["#8ae6f5", "#ffffff"], du: ["#cfefff", "#8fc8e0"] },
+  { id: "sakura", name: "벚꽃", desc: "밝은 분홍·꽃잎", pv: ["#fff7fa", "#ffbed6", "#e0679a", "#ffe0ec"], fx: "soft", flags: ["surf", "mesh", "refr"], kin: "rise", amb: "petal", sp: ["#ff9fc4", "#ffd1e2"], du: ["#e9c9d4", "#d6a9ba"] },
+  { id: "terminal", name: "터미널", desc: "초록 화면·스캔라인", pv: ["#030a06", "#07140c", "#39ff88", "#14381f"], fx: "pixel", flags: ["surf", "scan", "band", "glitch"], kin: "flick", sp: ["#39ff88", "#b6ffd2"], du: ["#39ff88", "#1f9a52"] },
+  { id: "holo", name: "홀로그램", desc: "무지개 반사·스캔라인", pv: ["#12131c", "#9fe8ff", "#d6a8ff", "#ffc3e1"], fx: "soft", glow: 1, flags: ["surf", "grain", "mesh", "rim", "scan", "glitch"], kin: "rise", sp: ["#9fe8ff", "#ffc3e1", "#d6a8ff"], du: ["#e6e0ff", "#bfe9ff"] },
 ];
 const Theme = {
   cur() { return THEMES.find((t) => t.id === S.settings.theme) || THEMES[0]; },
@@ -1106,12 +1106,6 @@ const Bird = {
     }
     if (P.fl && S.mode === "pet") {
       const f = P.fl.out[Math.min(P.fl.out.length - 1, P.fl.k || 0)];
-      // 잔상: 몇 프레임 전 모습을 옅게 (테마에 따라 0~4개)
-      const tr = Theme.fxOn() ? Theme.cur().trail : 0;
-      for (let j = tr; j >= 1; j--) {
-        const g = P.fl.out[(P.fl.k || 0) - j * 3];
-        if (g) ops.push([g[0], g[1], X(g[2]), Y(g[3]), P.fl.dir < 0, (Theme.cur().fx === "pixel" ? 0.5 : 0.34) * (1 - (j - 1) / tr)]);
-      }
       ops.push([f[0], f[1], X(f[2]), Y(f[3]), P.fl.dir < 0]);
     } else {
       const ft = this.feet(), [n, i] = this.pose(now);
@@ -4927,7 +4921,7 @@ function renderSettings() {
       return el("button", { class: "th" + (Theme.cur().id === t.id ? " on" : ""), "data-theme": t.id, title: t.desc, onclick: () => { Theme.set(t.id); renderSettings(); } },
         pv, el("span", { class: "nm", text: t.name }), el("span", { class: "ds", text: t.desc }));
     })),
-    tg("fx", "이펙트 (새가 내려앉을 때 먼지, 날 때 깃털" + (Theme.cur().trail ? "·잔상" : "") + ", 알림 반짝임, 창이 열릴 때 빛)", () => Theme.apply()),
+    tg("fx", "이펙트 (새가 내려앉을 때 먼지, 날 때 깃털, 알림 반짝임, 창이 열릴 때 빛)", () => Theme.apply()),
     tg("lite", "저사양 모드 (이펙트·그림자·반투명·움직이는 효과를 끄고, 새를 덜 자주 그리고, 세션 확인 간격을 늘려요)", () => { Theme.apply(); renderSettings(); }),
     S.settings.lite ? el("div", { class: "small muted", text: "저사양 모드에선 이펙트가 꺼져 있어요." }) : null));
 
