@@ -59,6 +59,7 @@
       }, 700);
       return "";
     }
+    if (/CcVoice/.test(code)) { L("win-h"); window.__winH = (window.__winH || 0) + 1; if (window.__onWinH) setTimeout(window.__onWinH, 30); return "sent 0 claude"; }
     if (/CcKey/.test(code)) {
       L("shot-keys");
       if (window.__shotMode !== "none") setTimeout(() => {
@@ -120,6 +121,10 @@
       },
     };
     if (/READY/.test(script)) setTimeout(() => ev.data.forEach((f) => f("READY\r\n")), 50);
+    if (/System\.Speech/.test(script)) {   // 음성 읽기 프로세스: 글을 기록하고 잠시 뒤 끝남
+      window.__psSpoken = (window.__psSpoken || []).concat(psStrings(script));
+      setTimeout(() => ev.exit.forEach((f) => f(0, null)), window.__psSpeakMs || 200);
+    }
     if (/TcpListener/.test(script)) {
       setTimeout(() => ev.data.forEach((f) => f("LISTENING\r\n")), 50);
       const waitState = setInterval(() => {
@@ -220,7 +225,7 @@
       setOptions: async (o) => { L("setOptions", o); frame = false; return { applied: "now", reloading: false, options: o }; },
       place: async (p) => { L("place", p); bounds = { ...bounds, width: p.width || bounds.width, height: p.height || bounds.height }; return { width: bounds.width, height: bounds.height }; },
       show: async () => L("show"), hide: async () => L("hide"),
-      getBounds: async () => ({ ...bounds }), setIgnoreMouseEvents: async (v) => { window.__ignore = v; }, setBounds: async (b) => { const d = window.__sbDelay ? (b.width === 72 ? window.__sbDelay : 5) : 0; if (d) await new Promise((r) => setTimeout(r, d)); bounds = { ...bounds, ...b }; if (window.__minH && bounds.height < window.__minH) bounds.height = window.__minH; if (window.__minW && bounds.width < window.__minW) bounds.width = window.__minW; if (window.__clampTop) { bounds.y = Math.max(0, Math.min(bounds.y, 1080 - bounds.height)); bounds.x = Math.max(0, Math.min(bounds.x, 1920 - bounds.width)); } if (window.__shiftY) bounds.y += window.__shiftY; window.__setBoundsN = (window.__setBoundsN || 0) + 1; },
+      getBounds: async () => ({ ...bounds }), setIgnoreMouseEvents: async (v) => { window.__ignore = v; }, setBounds: async (b) => { const d = window.__sbDelay ? (b.width === 72 || window.__bird ? window.__sbDelay : 5) : 0; if (d) await new Promise((r) => setTimeout(r, d)); bounds = { ...bounds, ...b }; if (window.__minH && bounds.height < window.__minH) bounds.height = window.__minH; if (window.__minW && bounds.width < window.__minW) bounds.width = window.__minW; if (window.__clampTop) { bounds.y = Math.max(0, Math.min(bounds.y, 1080 - bounds.height)); bounds.x = Math.max(0, Math.min(bounds.x, 1920 - bounds.width)); } if (window.__shiftY) bounds.y += window.__shiftY; window.__setBoundsN = (window.__setBoundsN || 0) + 1; },
     },
     Menu: { popup: async (items) => { window.__menu = items; L("menu", items.map((i) => i.label).join(",")); }, setApplicationMenu: async () => {} },
     app: { dock: { setIcon: async (u) => { L("setIcon", u.length); window.__icon = u; return { written: true }; } } },
@@ -284,10 +289,12 @@
   const sample = async (input, opts = {}) => {
     window.__lastSample = { input, opts: { ...opts, tools: (opts.tools || []).map((t) => t.name), images: (opts.images || []).length } };
     L("sample", input.length, (opts.tools || []).length, (opts.images || []).length, opts.modelTier);
+    if ((opts.tools || []).length > 16) { const e = new Error(`at most 16 tools per call (got ${opts.tools.length})`); e.code = "invalid_argument"; throw e; }   // 실제 런타임 한도
     const last = input[input.length - 1].content;
     opts.onText && opts.onText({ text: "Thinking...", delta: "" });
     const say = async (t) => ({ text: await stream(opts, t), truncated: false });
     const tryTool = async (n, i) => { try { return await tool(opts, n).execute(i); } catch (e) { return { error: e.message }; } };
+    if (window.__sampleHook) { const r = await window.__sampleHook(last, { opts, tryTool, say, tool: (n) => tool(opts, n) }); if (r) return r; }
     if (last.includes("[사용자가 복사한 글]")) { const c = last.split("[사용자가 복사한 글]\n")[1].split("\n[복사한 글 끝]")[0]; window.__clipSeen = c; return say("CLIP-RESULT " + c.slice(0, 20)); }
     if (last.includes("날씨")) { const r = await tryTool("web_search", { query: "서울 날씨" }); window.__webRes = r; return say("오늘 서울은 맑아요.\n\n출처:\n- [서울 날씨](https://weather.example.kr/seoul)"); }
     if (last.includes("링크요약")) { const u = (last.match(/https:\/\/\S+/) || [])[0]; const r = await tryTool("read_page", { url: u }); window.__readRes = r; return say("요약: " + (r.title || r.error || "")); }
@@ -312,5 +319,5 @@
   const sample0 = sample;
   const sampleM = async (i, o = {}) => { const r = await sample0(i, o); return { ...r, modelApplied: o.model && !String(o.model).includes("fable") ? o.model : "claude-sonnet-5-5" }; };
   sampleM.limits = sample.limits;
-  window.claude = { use: async (n) => { await new Promise((r) => setTimeout(r, 20)); return n === "desktop" ? (window.__web ? { install: desktop.install } : desktop) : n === "sample" ? sampleM : null; } };
+  window.claude = { use: async (n) => { await new Promise((r) => setTimeout(r, 20)); return n === "desktop" ? (window.__web ? { install: desktop.install } : desktop) : n === "sample" ? sampleM : window.__caps && n in window.__caps ? window.__caps[n] : null; } };
 })();
