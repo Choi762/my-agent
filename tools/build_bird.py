@@ -10,17 +10,7 @@ ROOT = os.path.dirname(HERE)
 V2 = SRC + '/bird3d/v2'
 meta = json.load(open(V2 + '/bird3d-anims.json'))
 
-def eye_closed(im):
-    """눈 감은 그림: 흰 테두리 위치로 눈(7x7)을 찾아 검은 눈줄 색으로 덮고 아래로 휜 선(‿)을 긋는다."""
-    im = im.copy(); px = im.load(); W, H = im.size
-    wh = [(x, y) for y in range(H) for x in range(W) if px[x, y][3] and sum(px[x, y][:3]) > 690]
-    mx, my = min(p[0] for p in wh), min(p[1] for p in wh)
-    mask = (0x15, 0x0e, 0x19, 255); lid = (0x9a, 0x80, 0x88, 255)
-    for y in range(my, my + 5):
-        for x in range(mx, mx + 7): px[x, y] = mask
-    for x in range(mx + 1, mx + 6): px[x, my + 3] = lid
-    px[mx, my + 2] = lid; px[mx + 6, my + 2] = lid
-    return im
+from bird_art import eye_closed, lift_tail, breathe
 
 frames = {}   # 이름 -> [(그림, 기준점)]
 def add(name, ims, anchor):
@@ -30,8 +20,12 @@ for n in ['walk', 'hop', 'takeoff', 'flycycle', 'glide', 'landing']:
     add(n, [Image.open('%s/%s_%d.png' % (V2, n, i)) for i in range(m['frames'])], m['anchor'])
 perch = Image.open(SRC + '/pixellab/bird1-nobranch.png').convert('RGBA')
 add('perch', [perch, eye_closed(perch)], (33, 54))           # 가지 위 기본 모습 (v3 #1), [1] = 눈 감음
-stand = frames['walk'][1][0]
-add('stand', [stand, eye_closed(stand)], meta['walk']['anchor'])  # 바닥에 선 모습 (걷기 1번), [1] = 눈 감음
+stand = lift_tail(perch)
+add('stand', [stand, eye_closed(stand)], (33, 55))           # 바닥에 선 모습 = 가지 위 그림에서 꼬리만 들어 올림, 기준 = 발가락 바로 아래 줄
+sleep = Image.open(SRC + '/pixellab/sleep/sleep.png').convert('RGBA')   # PixelLab Edit image로 1번 그림을 잠든 모습으로 (2026-12-08)
+sleep2 = breathe(sleep)                                       # 숨 내쉴 때: 몸·머리 1px 내려감
+add('sleep', [sleep, sleep2], (33, 54))                       # 가지 위에서 잠
+add('sleepg', [lift_tail(sleep), lift_tail(sleep2)], (33, 55))  # 바닥에서 잠 (꼬리 들어 올림)
 branch = Image.open(SRC + '/pixellab/branch-edge.png').convert('RGBA')
 add('branch', [branch], (0, 7))                               # 왼쪽 끝 가지, 기준 = 화면 끝·가지 윗면
 
