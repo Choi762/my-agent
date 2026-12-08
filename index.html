@@ -165,7 +165,7 @@ ol.steps{padding-left:20px;margin:4px 0;font-size:13px}
 ol.steps li{margin:4px 0}
 .acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
 .acc:last-child{border-bottom:0}
-select,input[type=text],input[type=password]{background:#1f1e1c;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:3px 7px;font:inherit;font-size:12.5px}
+select,input[type=text],input[type=password]{color-scheme:dark;background:#1f1e1c;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:3px 7px;font:inherit;font-size:12.5px}
 
 /* settings */
 .set h3{font-size:13px;margin:18px 0 8px;color:var(--muted);font-weight:600}
@@ -306,7 +306,9 @@ const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC:
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v8";
+const APP_VER = "v9";
+const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
+const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/yt-analytics.readonly",
@@ -317,6 +319,8 @@ const DEFAULT_SETTINGS = {
   alwaysConfirm: false,      // 모든 명령 실행 전 확인
   showStats: true,           // 유튜브 통계 보이기
   modelTier: "default",      // quick | default | complex
+  model: "",                 // 특정 모델 지정 ("" = 등급으로 자동). 못 쓰면 modelTier로 대신 답함
+  effort: "",                // 생각 깊이 low | medium | high ("" = 기본)
   hideOnBoot: true,          // PC 켜진 직후엔 트레이에서 대기
   dailyGoal: 1,
   channelMap: {},            // channelId -> 상태 파일 이름
@@ -1772,9 +1776,15 @@ async function send(textOverride, extra) {
   if (clipText || wasClip) am.clipReply = true;
   try {
     const opts = { signal: ac.signal, cache: false, modelTier: S.settings.modelTier, tools: toolDefs(), onText: ({ text }) => view.set(text, false) };
+    if (S.settings.model) { opts.model = S.settings.model; if (S.settings.effort) opts.effort = S.settings.effort; }
     if (img) opts.images = [new Blob([b64ToBytes(img.b64)], { type: img.mime })];
     const res = await S.sample(buildInput(um), opts);
     am.text = (res && res.text) || ""; view.set(am.text, true);
+    if (res && res.modelApplied != null) {
+      const ma = typeof res.modelApplied === "string" ? res.modelApplied : JSON.stringify(res.modelApplied);
+      if (ma !== S.lastModel) Dbg.log("model applied", ma, "asked", S.settings.model || "tier:" + S.settings.modelTier);
+      S.lastModel = ma; if (S.view === "set") renderSettings();
+    }
     if (res && res.truncated) view.note("답이 길어서 중간에 끊겼어요.");
   } catch (e) {
     if (ac.signal.aborted) { am.text = view.text() === "Thinking..." ? "" : view.text(); view.set(am.text, true); view.note("멈췄어요."); }
@@ -2791,8 +2801,19 @@ function renderSettings() {
 
   const seg = el("div", { class: "seg" }, [["quick", "빠름"], ["default", "기본"], ["complex", "깊게"]].map(([v, t]) =>
     el("button", { class: S.settings.modelTier === v ? "on" : "", text: t, onclick: () => { S.settings.modelTier = v; saveSettings(); renderSettings(); } })));
+  const sel = el("select", { id: "modelSel", onchange: (e) => { S.settings.model = e.target.value; saveSettings(); renderSettings(); } },
+    [...MODELS, ...(S.settings.model && !MODELS.some(([v]) => v === S.settings.model) ? [[S.settings.model, S.settings.model]] : [])].map(([v, t]) => { const o = el("option", { value: v, text: t }); if (v === (S.settings.model || "")) o.selected = true; return o; }));
+  const eff = el("div", { class: "seg" }, [["", "기본"], ["low", "낮게"], ["medium", "보통"], ["high", "높게"]].map(([v, t]) =>
+    el("button", { class: (S.settings.effort || "") === v ? "on" : "", text: t, onclick: () => { S.settings.effort = v; saveSettings(); renderSettings(); } })));
+  const asked = S.settings.model ? modelName(S.settings.model) : null;
+  const applied = S.lastModel ? modelName(S.lastModel) : null;
   root.append(el("h3", { text: "대화" }), el("div", { class: "box" },
-    el("div", { class: "line" }, el("span", { class: "k", text: "답변 모델" }), seg),
+    el("div", { class: "line" }, el("span", { class: "k", text: "답변 모델 등급" }), seg),
+    el("div", { class: "line" }, el("span", { class: "k", text: "모델 지정" }), sel),
+    S.settings.model ? el("div", { class: "line" }, el("span", { class: "k", text: "생각 깊이" }), eff) : null,
+    el("div", { class: "small muted", text: S.settings.model ? "지정한 모델을 쓸 수 없으면 위의 등급대로 대신 답해요." : "모델을 지정하지 않으면 등급(빠름·기본·깊게)에 맞는 모델이 자동으로 골라져요." }),
+    el("div", { class: "line" }, el("span", { class: "k", text: "실제로 쓴 모델" }),
+      applied ? el("span", { class: "small " + (asked && applied !== asked ? "wr" : "ok"), text: applied + (asked && applied !== asked ? ` (지정한 ${asked} 대신)` : "") }) : el("span", { class: "small muted", text: "아직 없음 (한 번 물어보면 보여요)" })),
     tg("alwaysConfirm", "모든 명령을 실행 전에 확인 (끄면 읽기만 하는 명령은 바로 실행)"),
     el("div", { class: "small muted", text: "삭제(휴지통)·덮어쓰기·바꾸는 명령은 항상 확인 버튼을 거쳐요." }),
     el("div", { class: "line" }, el("button", { class: "btn sm", text: "새 대화 시작", onclick: () => newChat() }),

@@ -294,5 +294,8 @@
     return { text: await stream(opts, "안녕하세요! 무엇을 도와드릴까요?\n\n- 항목 하나 `code`\n- **굵게** 그리고 https://example.com 링크\n\n```js\nconsole.log('<b>x</b>')\n```\n<img src=x onerror=alert(1)>"), truncated: false };
   };
   sample.limits = async () => ({ images: true });
-  window.claude = { use: async (n) => { await new Promise((r) => setTimeout(r, 20)); return n === "desktop" ? (window.__web ? { install: desktop.install } : desktop) : n === "sample" ? sample : null; } };
+  const sample0 = sample;
+  const sampleM = async (i, o = {}) => { const r = await sample0(i, o); return { ...r, modelApplied: o.model && !String(o.model).includes("fable") ? o.model : "claude-sonnet-5-5" }; };
+  sampleM.limits = sample.limits;
+  window.claude = { use: async (n) => { await new Promise((r) => setTimeout(r, 20)); return n === "desktop" ? (window.__web ? { install: desktop.install } : desktop) : n === "sample" ? sampleM : null; } };
 })();
