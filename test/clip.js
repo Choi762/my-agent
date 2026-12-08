@@ -34,6 +34,7 @@ const isPet = (p) => p.waitForFunction(() => document.documentElement.classList.
   check(box.includes("복사한 글") && box.includes(EN.length + "자") && box.includes("The quick brown fox"), "preview with length");
   const btns = await p.$$eval(".clipbox .clipacts button", (b) => b.map((x) => x.textContent));
   check(JSON.stringify(btns) === JSON.stringify(["번역", "요약", "다듬기", "설명"]), "4 buttons: " + btns);
+  await p.waitForFunction(() => window.__bounds().height > 78, null, { timeout: 2000 }).catch(() => {});
   const b = await p.evaluate(() => window.__bounds());
   check(b.y + b.height === 1040 && b.height > 78, "bar grew to fit clip card: " + JSON.stringify(b));
   await p.setViewportSize({ width: b.width, height: b.height });

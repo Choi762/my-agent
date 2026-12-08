@@ -210,6 +210,27 @@ html.bar #petCv{left:0!important;top:0!important}
 html.bar.barL #petLayer{left:auto;right:0}
 html.bar.barL #chatScroll{margin:0 78px 6px 0}
 html.bar.barL #composer{margin-left:0;margin-right:78px}
+/* 원형 메뉴 (채팅 바에서 캐릭터를 꾹 누르면) */
+#wheel{position:fixed;display:none;width:236px;height:236px;bottom:80px;left:0;z-index:8;user-select:none;touch-action:none;
+  transform-origin:50% 100%;filter:drop-shadow(0 6px 18px rgba(0,0,0,.55))}
+#wheel.on{display:block;animation:wheelIn .14s ease-out}
+@keyframes wheelIn{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#wheel.on{animation:none}}
+#wheel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#wheel .seg{fill:rgba(18,20,26,.95);stroke:rgba(214,190,150,.28);stroke-width:1}
+#wheel .seg.hot{fill:rgba(64,44,34,.96);stroke:var(--accent)}
+#wheel .rim{fill:none;stroke:rgba(214,190,150,.35);stroke-width:1.5}
+#wheel .hub{fill:#14161b;stroke:var(--accent);stroke-width:2.5}
+#wheel .hubin{fill:none;stroke:rgba(217,119,87,.35);stroke-width:1}
+#wheel .ib{fill:rgba(255,255,255,.06);stroke:rgba(214,190,150,.25);stroke-width:1}
+#wheel .seg.hot + .ico .ib,#wheel .ico.hot .ib{fill:rgba(217,119,87,.22);stroke:var(--accent)}
+#wheel .ico path,#wheel .ico circle.l,#wheel .ico rect.l,#wheel .ico line{fill:none;stroke:#e9dfcf;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#wheel .ico.hot path,#wheel .ico.hot circle.l,#wheel .ico.hot rect.l,#wheel .ico.hot line{stroke:#ffd2bf}
+#wheel .ico.onx path,#wheel .ico.onx circle.l{stroke:var(--accent2)}
+#wheel canvas{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-30px 0 0 -24px;image-rendering:pixelated;pointer-events:none}
+#wheel .lab{position:absolute;left:50%;top:50%;transform:translate(-50%,14px);font-size:11px;color:#f3e6d6;white-space:nowrap;pointer-events:none;
+  background:rgba(0,0,0,.35);padding:0 6px;border-radius:6px}
+#wheel .lab:empty{display:none}
 #toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#47443e;color:var(--text);
   padding:7px 14px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;z-index:9}
 #toast.on{opacity:1}
@@ -269,6 +290,7 @@ html.bar.barL #composer{margin-left:0;margin-right:78px}
   </main>
 </div>
 <div id="petLayer"><div id="bubble"></div><canvas id="petCv" width="72" height="78"></canvas></div>
+<div id="wheel" aria-label="클로드 메뉴"></div>
 <div id="toast"></div>
 
 <script>
@@ -280,11 +302,11 @@ const APP_TITLE = "클로드 비서";
 const REQ_PERMS = ["full-access", "overlay", "shortcuts", "menu-bar", "notifications"];
 // 투명·항상 위 창 하나로 캐릭터(작은 창)와 대화창(큰 창)을 오간다. 옵션은 바꾸면 창이 새로 만들어지므로 늘 같은 값.
 const WIN_OPTS = { frame: false, transparent: true, alwaysOnTop: true, dragHeight: 0, hasShadow: false, resizable: true };
-const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC: 420 };
+const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC: 420, LONG: 500 };
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v7";
+const APP_VER = "v8";
 const YT_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/yt-analytics.readonly",
@@ -725,6 +747,18 @@ async function toggleWindow() {
     await openUI();
   } finally { toggling = false; }
 }
+// 채팅 바를 연 채로 지금 화면을 찍어 첨부 (대화는 그대로)
+async function barCapture() {
+  if (toggling) return; toggling = true;
+  try {
+    await hideWindow(); await sleep(350);
+    const ok = await captureToComposer();
+    await S.desktop.window.show().catch(() => {});
+    Pet.lastWin = null; await Pet.fitBar(); repaint();
+    if (ok) $("#input").placeholder = "화면에 대해 물어보세요 (예: 이거 뭐야?)";
+    setTimeout(() => $("#input").focus(), 80);
+  } finally { toggling = false; }
+}
 async function screenQuestion() {
   if (toggling) return; toggling = true;
   try {
@@ -794,6 +828,78 @@ function repaint() {
   st.opacity = "0.995";
   requestAnimationFrame(() => requestAnimationFrame(() => { st.opacity = ""; }));
 }
+
+/* ---------------- 원형 메뉴 (채팅 바에서 캐릭터 꾹 누르기) ---------------- */
+// 꾹 누른 채 항목 쪽으로 끌어서 놓으면 바로 실행, 그냥 놓으면 메뉴가 남아서 눌러 고를 수 있다
+const WHEEL = { R: 112, r: 42, mid: 78 };
+const WICON = {
+  gear: '<circle class="l" cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.6M12 17.9v2.6M3.5 12h2.6M17.9 12h2.6M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/>',
+  chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M12 8.6v5M9.5 11.1h5"/>',
+  camera: '<rect class="l" x="3.5" y="7" width="17" height="12" rx="2"/><circle class="l" cx="12" cy="13" r="3.3"/><path d="M8.5 7l1.3-2.2h4.4L15.5 7"/>',
+  todo: '<circle class="l" cx="12" cy="12" r="8.3"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/>',
+  hide: '<path d="M3 12s3.3-5.5 9-5.5S21 12 21 12s-3.3 5.5-9 5.5S3 12 3 12z"/><circle class="l" cx="12" cy="12" r="2.6"/><path d="M4.5 19.5 19.5 4.5"/>',
+  pin: '<path d="M12 20.5s-6-5.4-6-10.2a6 6 0 1 1 12 0c0 4.8-6 10.2-6 10.2z"/><circle class="l" cx="12" cy="10.3" r="2.2"/>',
+};
+const Wheel = {
+  open: false, items: [], hover: -1, fromHold: false,
+  list() {
+    return [
+      { label: "설정", icon: "gear", run: () => openUI("set") },
+      { label: "새 채팅", icon: "chat", run: () => { newChat(); $("#input").placeholder = "클로드에게 물어보기"; setTimeout(() => $("#input").focus(), 60); } },
+      { label: "지금 화면 캡처", icon: "camera", run: () => barCapture() },
+      { label: "할 일", icon: "todo", run: () => openUI("todo") },
+      { label: "숨기 (30분)", icon: "hide", run: () => { closeUI().then(() => { hideWindow(); setTimeout(() => { if (S.mode === "pet") S.desktop.window.show().catch(() => {}); }, 30 * 60000); }); } },
+      { label: S.settings.petWalk ? "가만히 있기" : "다시 돌아다니기", icon: "pin", on: !S.settings.petWalk, run: () => { S.settings.petWalk = !S.settings.petWalk; saveSettings(); Pet.set("idle", 2000); toast(S.settings.petWalk ? "다시 돌아다닐게요" : "여기 가만히 있을게요"); } },
+    ];
+  },
+  geom(i, n) { const step = (Math.PI * 2) / n, a0 = -Math.PI / 2 - step / 2 + i * step; return { a0, a1: a0 + step, am: a0 + step / 2 }; },
+  show(fromHold) {
+    if (S.mode !== "bar") return;
+    const w = $("#wheel"), n = (this.items = this.list()).length, { R, r, mid } = WHEEL, C = 118;
+    const pt = (a, rad) => [C + Math.cos(a) * rad, C + Math.sin(a) * rad].map((v) => v.toFixed(2)).join(" ");
+    let svg = `<svg viewBox="0 0 236 236"><circle class="rim" cx="${C}" cy="${C}" r="${R + 3}"/>`;
+    this.items.forEach((it, i) => {
+      const { a0, a1, am } = this.geom(i, n);
+      svg += `<path class="seg" data-i="${i}" d="M ${pt(a0, R)} A ${R} ${R} 0 0 1 ${pt(a1, R)} L ${pt(a1, r)} A ${r} ${r} 0 0 0 ${pt(a0, r)} Z"/>`;
+      const [x, y] = [C + Math.cos(am) * mid, C + Math.sin(am) * mid];
+      svg += `<g class="ico${it.on ? " onx" : ""}" data-i="${i}" transform="translate(${(x - 12).toFixed(1)} ${(y - 12).toFixed(1)})"><circle class="ib" cx="12" cy="12" r="19"/>${WICON[it.icon]}</g>`;
+    });
+    svg += `<circle class="hub" cx="${C}" cy="${C}" r="${r - 4}"/><circle class="hubin" cx="${C}" cy="${C}" r="${r - 9}"/></svg>`;
+    w.innerHTML = svg;
+    const cv = el("canvas", { width: 48, height: 48 }); paintInto(cv, { happy: true }); w.append(cv, el("div", { class: "lab" }));
+    // 캐릭터 바로 위, 창 안쪽에
+    const left = Pet.barLeft ? null : Math.max(0, 36 - 118);
+    w.style.left = Pet.barLeft ? "auto" : left + "px"; w.style.right = Pet.barLeft ? "0px" : "auto";
+    this.open = true; this.hover = -1; this.fromHold = !!fromHold;
+    w.classList.add("on");
+    Pet.lastWin = null; Pet.fitBar();
+    Dbg.log("wheel open", fromHold ? "hold" : "");
+  },
+  close() { if (!this.open) return; this.open = false; this.hover = -1; $("#wheel").classList.remove("on"); $("#wheel").textContent = ""; Pet.lastWin = null; Pet.fitBar(); },
+  slotAt(x, y) {
+    const b = $("#wheel").getBoundingClientRect(); if (!b.width) return -2;
+    const k = b.width / 236, dx = (x - b.left) / k - 118, dy = (y - b.top) / k - 118, d = Math.hypot(dx, dy);
+    if (d < WHEEL.r - 4) return -1;           // 가운데
+    if (d > WHEEL.R + 26) return -2;          // 바깥
+    const n = this.items.length, step = (Math.PI * 2) / n;
+    let a = Math.atan2(dy, dx) + Math.PI / 2 + step / 2; a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    return Math.floor(a / step) % n;
+  },
+  setHover(i) {
+    if (i === this.hover) return; this.hover = i;
+    for (const n of document.querySelectorAll("#wheel .seg, #wheel .ico")) n.classList.toggle("hot", +n.dataset.i === i);
+    const lab = $("#wheel .lab"); if (lab) lab.textContent = i >= 0 ? this.items[i].label : "";
+  },
+  move(e) { if (this.open) this.setHover(Math.max(-1, this.slotAt(e.clientX, e.clientY))); },
+  up(e) {
+    if (!this.open) return false;
+    const i = this.slotAt(e.clientX, e.clientY);
+    if (i >= 0) { const it = this.items[i]; Dbg.log("wheel pick", it.label); this.close(); setTimeout(() => it.run(), 30); return true; }
+    if (this.fromHold && i !== -2) { this.fromHold = false; return true; } // 꾹 눌렀다 그냥 놓음: 메뉴는 남겨 둠
+    if (this.fromHold) { this.fromHold = false; return true; }
+    this.close(); return true;
+  },
+};
 
 /* ---------------- 화면 캐릭터 ---------------- */
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -905,7 +1011,7 @@ const Pet = {
     else if (st === "sleep") o.sleep = true;
     else if (st === "held") { o.happy = true; o.wiggle = f ? 1 : -1; }
     if (this.hover || this.talkUntil) o.happy = true;
-    if (S.mode === "bar") { o.step = 0; o.happy = false; if (S.busy) o.look = Math.floor(this.t / 10) % 2 ? 1 : -1; }
+    if (S.mode === "bar") { o.step = 0; o.happy = !!this.press; if (S.busy) o.look = Math.floor(this.t / 10) % 2 ? 1 : -1; }
     if (!o.sleep && !o.happy && this.t % 90 < 3) o.blink = true;
     const bob = st === "walk" && !this.talkUntil && f ? 1 : 0;
     const jy = this.jump > 0 ? Math.round(Math.sin((this.jump / 6) * Math.PI) * 10) : 0;
@@ -922,7 +1028,16 @@ const Pet = {
     cv.addEventListener("pointerleave", () => { this.hover = false; });
     cv.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      if (S.mode === "bar") { e.preventDefault(); Dbg.log("pet down in bar"); this.drag = null; this.click(); return; }
+      // 채팅 바가 열려 있을 때: 짧게 누르면 바 닫기, 꾹 누르면(0.5초) 바 메뉴
+      if (S.mode === "bar") {
+        e.preventDefault(); this.drag = null; this.lastTouch = Date.now();
+        if (Wheel.open) { Wheel.close(); return; }
+        clearTimeout(this.press && this.press.t);
+        const pr = { menu: false };
+        pr.t = setTimeout(() => { if (this.press !== pr) return; pr.menu = true; this.press = null; Dbg.log("pet long press in bar"); Wheel.show(true); }, PET.LONG);
+        this.press = pr; this.draw();
+        return;
+      }
       try { cv.setPointerCapture(e.pointerId); } catch {}
       const r = this.lastWin || this.winRect();
       this.drag = { sx: e.screenX, sy: e.screenY, px: this.x, py: this.y, moved: false };
@@ -936,6 +1051,16 @@ const Pet = {
       this.x = d.px + dx; this.y = Math.max(Math.min(d.py + dy, this.ground), this.area.y);
       this.t++; this.draw(); this.sync();
     });
+    // 누름을 뗀 곳이 캐릭터 밖이어도 받도록 창 전체에서 듣는다
+    window.addEventListener("pointermove", (e) => Wheel.move(e));
+    const barUp = (e) => {
+      if (!this.press && Wheel.open) { Wheel.up(e); return; }
+      const pr = this.press; if (!pr) return;
+      this.press = null; clearTimeout(pr.t);
+      if (!pr.menu && S.mode === "bar") { Dbg.log("pet short press in bar"); this.click(); }
+    };
+    window.addEventListener("pointerup", barUp);
+    window.addEventListener("pointercancel", () => { const pr = this.press; if (pr) { this.press = null; clearTimeout(pr.t); } });
     const up = (e) => {
       const d = this.drag; if (!d) return;
       this.drag = null;
@@ -953,7 +1078,7 @@ const Pet = {
     const setIgnore = (v) => { if (v === ignoring) return; ignoring = v; S.desktop.window.setIgnoreMouseEvents(v, v ? { forward: true } : undefined).catch(() => { ignoring = null; }); };
     setInterval(async () => {
       if (busy) return;
-      if (S.mode === "panel" || this.drag || S.confirms.size) { setIgnore(false); return; }
+      if (S.mode === "panel" || this.drag || this.press || Wheel.open || S.confirms.size) { setIgnore(false); return; }
       busy = true;
       try {
         // 창이 실제로 놓인 자리로 계산한다 (Windows가 화면 밖·최소 크기 때문에 창을 옮기면 요청한 값과 달라짐)
@@ -992,6 +1117,7 @@ const Pet = {
     S.desktop.Menu.popup(items).catch(() => {});
   },
   // actions: [[버튼 글자, 눌렀을 때]] — 알림 말풍선. 버튼 있는 말풍선은 다른 잡담이 덮어쓰지 않는다
+  barMenu() { Wheel.show(false); },
   say(text, ms = 8000, actions) {
     if (!this.on || S.mode !== "pet" || !text) return;
     if (this.sticky && this.talkUntil && !actions) return;
@@ -1076,7 +1202,8 @@ const Pet = {
   },
   // 아무것도 안 쓰고 다른 곳을 누르면 바를 접는다 (열린 직후 잠깐은 무시: 창 이동 중 생기는 blur 방지)
   onBlur() {
-    if (S.mode !== "bar" || this.opening || Date.now() - (this.barAt || 0) < 800) return;
+    if (Wheel.open && S.mode === "bar") { Wheel.close(); return; }
+    if (S.mode !== "bar" || this.opening || toggling || this.press || Date.now() - (this.barAt || 0) < 800) return;
     if ($("#input").value.trim() || $("#messages").childElementCount || S.busy || S.confirms.size || S.pendingClip || S.pendingImage) return;
     Dbg.log("bar blur close"); closeUI();
   },
@@ -1088,7 +1215,7 @@ const Pet = {
     const want = has ? Math.min(msgs.scrollHeight + 22, PET.BARC) : 0;
     sc.style.height = has ? want + "px" : "";
     const m = this.minSize();
-    const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0)), W = Math.max(PET.BARW, m.w);
+    const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0), Wheel.open ? 80 + 236 + 6 : 0), W = Math.max(PET.BARW, m.w);
     const bx = this.barLeft ? this.x + PET.W - W : this.x;
     const r = { x: Math.round(bx), y: Math.round(this.ground + PET.H - H), width: W, height: H };
     if (this.lastWin && this.lastWin.y === r.y && this.lastWin.height === r.height && this.lastWin.x === r.x && this.lastWin.width === r.width) return;
@@ -1097,6 +1224,7 @@ const Pet = {
   },
   async toPanel(view) {
     if (view) switchView(view);
+    Wheel.close();
     if (S.mode === "bar") { document.documentElement.classList.remove("bar"); $("#chatScroll").style.height = ""; S.mode = "pet"; renderChat(); if (view) switchView(view); }
     if (S.mode !== "panel") {
       this.hush();
@@ -1119,6 +1247,7 @@ const Pet = {
   async toPet() {
     Dbg.log("toPet from", S.mode);
     if (!this.on) { await hideWindow(); return; }
+    Wheel.close();
     if (S.mode === "bar") { $("#chatScroll").style.height = ""; $("#messages").textContent = ""; }
     if (S.pendingClip) { S.pendingClip = null; if (S.pendingImage && S.pendingImage.at) S.pendingImage = null; renderAttach(); $("#input").placeholder = "클로드에게 물어보기"; }
     S.mode = "pet"; document.documentElement.classList.remove("bar"); document.documentElement.classList.add("pet");
@@ -2731,6 +2860,7 @@ function bindUI() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !e.isComposing) {
+      if (Wheel.open) { Wheel.close(); return; }
       if (S.busy && S.confirms.size) return;
       if (S.mode === "pet") return;
       closeUI();

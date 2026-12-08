@@ -57,12 +57,64 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   await p.evaluate((pt) => { window.__cursor = { x: window.__bounds().x + pt.x, y: window.__bounds().y + pt.y }; }, cv);
   await p.waitForTimeout(250);
   check((await p.evaluate(() => window.__ignore)) === false, "character area is clickable while bar open");
+  // 꾹 누르기 → 원형 메뉴, 바는 그대로
+  await p.evaluate(() => { S.settings.petWalk = true; });
   await p.mouse.move(cv.x, cv.y); await p.mouse.down();
-  await p.waitForFunction(() => S.mode === "pet", null, { timeout: 2000 }).catch(() => {});
-  check(await p.evaluate(() => S.mode === "pet"), "pressing the character closes the bar (on press)");
+  await p.waitForTimeout(700);
+  check(await p.evaluate(() => S.mode === "bar" && Wheel.open), "long press opens the radial menu");
+  const labels = await p.evaluate(() => Wheel.items.map((i) => i.label));
+  check(JSON.stringify(labels) === JSON.stringify(["설정", "새 채팅", "지금 화면 캡처", "할 일", "숨기 (30분)", "가만히 있기"]), "menu items: " + labels);
+  b = await p.evaluate(() => window.__bounds());
+  check(b.height >= 316 && b.y + b.height === 1040, "window grows to fit the wheel: " + JSON.stringify(b));
+  await p.setViewportSize({ width: b.width, height: b.height });
+  await p.waitForTimeout(150);
+  await p.screenshot({ path: OUT + "/p3-wheel.png" });
+  const slot = (i) => p.evaluate((i) => { const g = document.querySelector(`#wheel .ico[data-i="${i}"]`).getBoundingClientRect(); return { x: g.x + g.width / 2, y: g.y + g.height / 2 }; }, i);
+  // 끌어서 '가만히 있기'에 놓기
+  await p.evaluate(() => { S.settings.petWalk = true; });
+  let sp = await slot(5);
+  await p.mouse.move(sp.x, sp.y, { steps: 4 });
+  check((await p.textContent("#wheel .lab")) === "가만히 있기" && (await p.$$("#wheel .seg.hot")).length === 1, "hover highlights slot + label in center");
+  await p.screenshot({ path: OUT + "/p4-wheel-hover.png" });
   await p.mouse.up();
-  await p.waitForTimeout(300);
-  check(await p.evaluate(() => S.mode === "pet"), "release afterwards does not reopen it");
+  await p.waitForTimeout(200);
+  check(await p.evaluate(() => !Wheel.open && S.settings.petWalk === false && S.mode === "bar"), "drag-release on 가만히 있기 picks it");
+  // 꾹 눌렀다가 그냥 놓으면 메뉴가 남고, 눌러서 고르기: 지금 화면 캡처 (대화 유지)
+  const nMsg = await p.$$eval(".msg", (x) => x.length);
+  b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height });
+  const cv1 = await p.evaluate(() => { const r = document.querySelector("#petCv").getBoundingClientRect(); return { x: r.x + 36, y: r.y + 50 }; });
+  await p.mouse.move(cv1.x, cv1.y); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up();
+  await p.waitForTimeout(150);
+  check(await p.evaluate(() => Wheel.open), "release without choosing keeps the wheel open");
+  b = await p.evaluate(() => window.__bounds()); await p.setViewportSize({ width: b.width, height: b.height }); await p.waitForTimeout(100);
+  sp = await slot(2);
+  await p.mouse.click(sp.x, sp.y);
+  await p.waitForSelector("#attach img", { state: "attached", timeout: 8000 });
+  check(await p.evaluate(() => S.mode === "bar" && !Wheel.open), "click on 화면 캡처 captures, bar stays");
+  check((await p.$$eval(".msg", (x) => x.length)) === nMsg, "conversation kept after capture");
+  check(await p.evaluate(() => window.__log.includes("screenclip")), "used Windows snipping");
+  await p.evaluate(() => { S.pendingImage = null; renderAttach(); });
+  // Esc는 메뉴만 닫음
+  await p.evaluate(() => Pet.barMenu());
+  await p.keyboard.press("Escape");
+  check(await p.evaluate(() => !Wheel.open && S.mode === "bar"), "Esc closes only the wheel");
+  // 새 채팅
+  await p.evaluate(() => { Pet.barMenu(); const it = Wheel.items[1]; Wheel.close(); it.run(); });
+  await p.waitForTimeout(200);
+  check(await p.evaluate(() => S.mode === "bar" && document.querySelectorAll(".msg").length === 0 && S.chat.messages.length === 0), "새 채팅 clears the bar conversation");
+  // 짧게 누르기 → 닫힘
+  b = await p.evaluate(() => window.__bounds());
+  await p.setViewportSize({ width: b.width, height: b.height });
+  const cv2 = await p.evaluate(() => { const r = document.querySelector("#petCv").getBoundingClientRect(); return { x: r.x + 36, y: r.y + 50 }; });
+  await p.mouse.move(cv2.x, cv2.y); await p.mouse.down(); await p.waitForTimeout(120); await p.mouse.up();
+  await p.waitForFunction(() => S.mode === "pet", null, { timeout: 2000 }).catch(() => {});
+  check(await p.evaluate(() => S.mode === "pet"), "short press closes the bar");
+  // 설정
+  await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening);
+  await p.evaluate(() => { Pet.barMenu(); const it = Wheel.items[0]; Wheel.close(); it.run(); });
+  await p.waitForFunction(() => S.mode === "panel" && S.view === "set");
+  check(true, "설정 opens settings panel");
+  await p.click("#hideBtn"); await p.waitForFunction(() => S.mode === "pet");
 
   // 4) 위로 끌면 화면 맨 위까지 (창은 화면 안, 캐릭터는 창 안에서 올라감)
   await p.setViewportSize({ width: 136, height: 302 });
