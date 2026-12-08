@@ -10,11 +10,11 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   const YTDIR = "C:/Users/tester/Documents/companion/youtube";
   // stale, SWAPPED access tokens as a mixed-up earlier refresh would have saved them
   const accs = [1, 2, 3, 4, 5, 6].map((n) => ({ channelId: "UC_" + n, title: "채널" + n, refresh_token: "RT_" + n, access_token: "AT_1_old", expires_at: Date.now() + 3e6 }));
-  await pp.addInitScript("window.__preset = true; window.__multi = true; window.__mixInput = true;" + fs.readFileSync("mock.js", "utf8") +
+  await pp.addInitScript("window.__preset = true; window.__multi = true; window.__mixInput = true;" + fs.readFileSync(require("path").join(__dirname, "mock.js"), "utf8") +
     `;window.__dirs.add(${JSON.stringify(YTDIR)}); window.__dirs.add("C:/Users/tester/Documents/companion");
      window.__files.set(${JSON.stringify(YTDIR + "/client.json")}, JSON.stringify({ client_id: "x.apps.googleusercontent.com", client_secret: "s" }));
      window.__files.set(${JSON.stringify(YTDIR + "/accounts.json")}, ${JSON.stringify(JSON.stringify(accs))});`);
-  await pp.goto("file:///home/claude/companion/index.html");
+  await pp.goto("file://" + require("path").resolve(__dirname, process.env.APP || "../index.html"));
   await pp.waitForFunction(() => typeof YT !== "undefined" && YT.accounts && YT.accounts.length === 6, null, { timeout: 10000 });
   await pp.evaluate(() => YT.refresh(true));
   await pp.waitForFunction(() => !YT.busy, null, { timeout: 30000 });

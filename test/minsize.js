@@ -6,8 +6,8 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
 (async () => {
   const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
   const pp = await browser.newPage({ viewport: { width: 250, height: 302 } });
-  await pp.addInitScript("window.__preset = true; window.__minH = 302; window.__minW = 136;" + fs.readFileSync("mock.js", "utf8"));
-  await pp.goto("file:///home/claude/companion/index.html");
+  await pp.addInitScript("window.__preset = true; window.__minH = 302; window.__minW = 136;" + fs.readFileSync(require("path").join(__dirname, "mock.js"), "utf8"));
+  await pp.goto("file://" + require("path").resolve(__dirname, process.env.APP || "../index.html"));
   await pp.waitForFunction(() => document.documentElement.classList.contains("pet"));
   const fit = async () => { const b = await pp.evaluate(() => window.__bounds()); await pp.setViewportSize({ width: b.width, height: b.height }); return b; };
   await pp.evaluate(() => { Pet.hush(); S.settings.petWalk = false; Pet.set("idle", 60000); });

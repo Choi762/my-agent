@@ -12,6 +12,8 @@
     return p.replace(/\/+/g, "/").replace(/\/$/, "");
   };
   const dirs = (window.__dirs = new Set([HOME, HOME + "/Documents"]));
+  if (window.__presetFiles) for (const [k, v] of Object.entries(window.__presetFiles)) { files.set(k, v); dirs.add(k.replace(/\/[^/]*$/, "")); }
+  try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.__copied = t; }, readText: async () => { throw new Error("NotAllowed"); } } }); } catch {}
   const today = new Date();
   const dk = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const tomorrow = new Date(Date.now() + 864e5);
@@ -27,7 +29,7 @@
     files.set(HOME + "/companion-status/broken.json", "{oops");
   }
   const G = window.__preset ? "granted" : "prompt";
-  window.__perm = { "full-access": G, overlay: G, shortcuts: G, "menu-bar": G };
+  window.__perm = { "full-access": G, overlay: G, shortcuts: G, "menu-bar": G, notifications: window.__noNotify ? "unavailable" : G };
   window.__hotkeys = {};
   let frame = true, transparent = !!window.__preset;
   let bounds = { x: 100, y: 100, width: 460, height: 700 };
@@ -52,6 +54,13 @@
         else { files.set(norm(HOME + "/Pictures/Screenshots/스크린샷 " + Date.now() + ".png"), { b64: fakeJpeg("png") }); L("capture file"); }
       }, 700);
       return "";
+    }
+    if (/ContainsText\(\)/.test(code)) {
+      L("clip-read", window.__clipKind || "text");
+      if (window.__clipFail) throw new Error("clipboard blocked");
+      if (window.__clipKind === "image") { const out = psStrings(code)[0]; files.set(norm(out), { b64: fakeJpeg("png") }); return "I"; }
+      if (window.__clipKind === "none" || window.__clipText == null) return "N";
+      return "T" + window.__clipText;
     }
     if (/Clipboard\]::GetImage/.test(code)) {
       if (window.__clipMode === "cancel") { window.__hostN = (window.__hostN || 0) + 1; return window.__hostN < 3 ? "none 1" : "none 0"; }
@@ -121,11 +130,45 @@
     if (url.includes("youtubeanalytics")) return ok({ rows: [[n, n, n, 0]] });
     return ok({ error: "unknown" }, 404);
   }
+  const EUC_PAGE = "PGh0bWw+PGhlYWQ+PG1ldGEgY2hhcnNldD0iZXVjLWtyIj48dGl0bGU+v76zryC0ur26PC90aXRsZT48L2hlYWQ+PGJvZHk+PG5hdj643rS6ILjetLo8L25hdj48ZGl2IGlkPSJhcnRpY2xlQm9keSI+PHA+vK2/77+hIMO5tKvAzCCzu7fIvcC0z7TZLiCx4rvzw7vAuiC/wLTDILnjse7B9iC0q8DMIMDMvu7B+LTZsO0gueDH+73AtM+02S48L3A+PHA+tdHCsCC5rrTcwNS0z7TZLjwvcD48L2Rpdj48Zm9vdGVyPsD6wNuxxzwvZm9vdGVyPjwvYm9keT48L2h0bWw+";
+  const DDG_HTML = '<html><body><div class="result results_links result--ad"><h2 class="result__title"><a class="result__a" href="https://ad.example.com">광고</a></h2></div>' +
+    '<div class="result results_links"><h2 class="result__title"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fweather.example.kr%2Fseoul&amp;rut=abc">서울 날씨 - 기상 예보</a></h2><a class="result__snippet">오늘 서울 맑음, 최고 3도</a></div>' +
+    '<div class="result results_links"><h2 class="result__title"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fnews.example.com%2Fa&amp;rut=x">뉴스 A</a></h2><a class="result__snippet">뉴스 요약</a></div></body></html>';
+  window.__pages = {
+    "https://news.example.com/a": { type: "text/html; charset=utf-8", body: '<html><head><title>첫눈 소식</title><script>alert(1)</script><style>p{}</style></head><body><header>사이트 메뉴</header><article><h1>서울에 첫눈</h1><p>오늘 아침 서울에 첫눈이 내렸어요. ' + "기온은 영하 2도였어요. ".repeat(30) + '</p><ul><li>항목 하나</li><li>항목 둘</li></ul></article><footer>푸터</footer></body></html>' },
+    "https://euc.example.kr/n": { type: "text/html", b64: EUC_PAGE },
+    "https://spa.example.com/": { type: "text/html", body: '<html><head><title>앱</title></head><body><div id="root"></div><script src="x.js"></script></body></html>' },
+    "https://files.example.com/a.pdf": { type: "application/pdf", body: "%PDF-1.4" },
+    "https://gone.example.com/": { status: 404, type: "text/html", body: "not found" },
+  };
+  function webRespond(cfg, url, data) {
+    const out = (cfg.match(/^output = "(.*)"$/m) || [])[1];
+    if (url.includes("api.tavily.com")) {
+      window.__tavilyCfg = cfg;
+      if (!/Authorization: Bearer tvly-good/.test(cfg)) return JSON.stringify({ detail: { error: "Unauthorized" } }) + "\n__STATUS__401\tapplication/json\t" + url;
+      const q = JSON.parse(data.replace(/\\"/g, '"').replace(/\\\\/g, "\\")).query;
+      return JSON.stringify({ query: q, results: [{ title: "T: " + q, url: "https://tavily.example.com/1", content: "tavily 요약", score: 0.9 }, { title: "두번째", url: "https://tavily.example.com/2", content: "둘", score: 0.5 }] }) + "\n__STATUS__200\tapplication/json\t" + url;
+    }
+    if (url.includes("html.duckduckgo.com")) {
+      window.__ddgCfg = cfg;
+      if (window.__ddgBlock) return "<html><body>Unfortunately, bots use DuckDuckGo too. anomaly</body></html>\n__STATUS__202\ttext/html\t" + url;
+      return DDG_HTML + "\n__STATUS__200\ttext/html\t" + url;
+    }
+    const pg = window.__pages[url];
+    if (out && pg) {
+      window.__readCfg = cfg;
+      files.set(norm(out), { b64: pg.b64 || enc(pg.body) });
+      return "\n__STATUS__" + (pg.status || 200) + "\t" + pg.type + "\t" + url;
+    }
+    if (out) return "\n__STATUS__000\t\t" + url;
+    return null;
+  }
   function curlRespond(cfg) {
     if (window.__multi) { const url = (cfg.match(/^url = "(.*)"$/m) || [])[1]; const data = (cfg.match(/^data-binary = "(.*)"$/m) || [])[1] || ""; L("curl", url); return multiRespond(cfg, url, data); }
     const url = (cfg.match(/^url = "(.*)"$/m) || [])[1];
     const data = (cfg.match(/^data-binary = "(.*)"$/m) || [])[1];
     L("curl", url, data ? data.slice(0, 60) : "");
+    const w = webRespond(cfg, url, data || ""); if (w != null) return w;
     const ok = (o, st = 200) => JSON.stringify(o) + "\n__STATUS__" + st;
     if (url.includes("oauth2.googleapis.com/token")) return ok({ access_token: "AT" + Math.random(), expires_in: 3600, refresh_token: data.includes("authorization_code") ? "RT1" : undefined, scope: "x" });
     if (url.includes("/channels")) return ok({ items: [{ id: "UC_A", snippet: { title: "쇼츠 채널 A" }, contentDetails: { relatedPlaylists: { uploads: "UU_A" } }, statistics: { subscriberCount: "1234", viewCount: "56789", videoCount: "88" } }] });
@@ -149,8 +192,8 @@
   const desktop = {
     install: { state: async () => "installed", request: async () => "installed" },
     permissions: {
-      state: async (n) => (n ? window.__perm[n] : { ...window.__perm, notifications: "unavailable" }),
-      request: async (names) => { for (const n of names || Object.keys(window.__perm)) window.__perm[n] = "granted"; L("perm-request", names); return { ...window.__perm }; },
+      state: async (n) => (n ? window.__perm[n] : { ...window.__perm }),
+      request: async (names) => { for (const n of names || Object.keys(window.__perm)) if (window.__perm[n] !== "unavailable") window.__perm[n] = "granted"; L("perm-request", names); return { ...window.__perm }; },
       manage: async () => L("manage"),
     },
     window: {
@@ -209,7 +252,7 @@
     shell: { openPath: async (p) => L("openPath", p), showItemInFolder: async () => {}, trashItem: async (p) => { L("trash", p); files.delete(norm(p)); } },
     screen: { getAllDisplays: async () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 }, scaleFactor: 1 }], getCursorScreenPoint: async () => (window.__cursor || { x: 5, y: 5 }) },
     globalShortcut: { register: async (a, cb) => { window.__hotkeys[a] = cb; L("hotkey", a); return true; }, unregister: async () => {}, unregisterAll: async () => {} },
-    notification: { show: async () => {} },
+    notification: { show: async (o) => { L("notify", o.body); (window.__notes = window.__notes || []).push(o.body); } },
     tray: { set: async (o) => { L("tray", o.title, o.toolTip, o.icon.length); window.__tray = o; return true; }, remove: async () => {} },
   };
   // fake sample: scripted scenarios
@@ -224,6 +267,19 @@
     L("sample", input.length, (opts.tools || []).length, (opts.images || []).length, opts.modelTier);
     const last = input[input.length - 1].content;
     opts.onText && opts.onText({ text: "Thinking...", delta: "" });
+    const say = async (t) => ({ text: await stream(opts, t), truncated: false });
+    const tryTool = async (n, i) => { try { return await tool(opts, n).execute(i); } catch (e) { return { error: e.message }; } };
+    if (last.includes("[사용자가 복사한 글]")) { const c = last.split("[사용자가 복사한 글]\n")[1].split("\n[복사한 글 끝]")[0]; window.__clipSeen = c; return say("CLIP-RESULT " + c.slice(0, 20)); }
+    if (last.includes("날씨")) { const r = await tryTool("web_search", { query: "서울 날씨" }); window.__webRes = r; return say("오늘 서울은 맑아요.\n\n출처:\n- [서울 날씨](https://weather.example.kr/seoul)"); }
+    if (last.includes("링크요약")) { const u = (last.match(/https:\/\/\S+/) || [])[0]; const r = await tryTool("read_page", { url: u }); window.__readRes = r; return say("요약: " + (r.title || r.error || "")); }
+    if (last.includes("검색한도")) { const rs = []; for (let i = 0; i < 4; i++) rs.push(await tryTool("web_search", { query: "q" + i })); for (let i = 0; i < 5; i++) rs.push(await tryTool("read_page", { url: "https://news.example.com/a" })); window.__limitRes = rs; return say("한도 시험 끝"); }
+    if (last.includes("웹후명령")) { await tryTool("web_search", { query: "명령" }); const r = await tryTool("run_command", { command: "Get-ChildItem ~" }); window.__afterWeb = r; return say("결과: " + JSON.stringify(r).slice(0, 80)); }
+    if (last.includes("분 뒤에 알려")) { const r = await tryTool("add_reminder", { text: "물 마시기", in_minutes: 2 }); window.__addRes = r; return say("2분 뒤에 알려 드릴게요."); }
+    if (last.includes("매일 아침")) { const r = await tryTool("add_reminder", { text: "채널 현황 보기", due: "09:00", repeat: "daily" }); window.__addRes = r; return say("매일 9시에 알려 드릴게요."); }
+    if (last.includes("지난시각")) { const r = await tryTool("add_reminder", { text: "과거", due: "2020-01-01 10:00" }); window.__addRes = r; return say(JSON.stringify(r)); }
+    if (last.includes("할 일 뭐")) { const r = await tryTool("list_reminders", {}); window.__listRes = r; return say("할 일 " + r.count + "개"); }
+    if (last.includes("물 다 했어")) { const r = await tryTool("done_reminder", { match: "물" }); window.__doneRes = r; return say("완료!"); }
+    if (last.includes("할일지워")) { const r = await tryTool("remove_reminder", { match: "채널" }); window.__rmRes = r; return say(String(r)); }
     if (last.includes("기억해")) { const r = await tool(opts, "remember").execute({ text: "사용자 이름은 준혁" }); return { text: await stream(opts, "알겠어요, 기억해 둘게요. (" + r + ")"), truncated: false }; }
     if (last.includes("지워")) { const r = await tool(opts, "run_command").execute({ command: "Remove-Item C:\\temp\\old.txt" }); return { text: await stream(opts, "결과: " + JSON.stringify(r)), truncated: false }; }
     if (last.includes("목록")) { const r = await tool(opts, "run_command").execute({ command: "Get-ChildItem ~ | Select-Object Name" }); return { text: await stream(opts, "목록이에요:\n```\n" + r.output + "\n```"), truncated: false }; }

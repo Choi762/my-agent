@@ -14,15 +14,21 @@ Windows PC용 개인 비서 앱. Claude 아티팩트로 만들고, Claude 데스
 - 유튜브 채널 현황(YouTube Data/Analytics API, 채널별 구글 로그인)
 - PC 켤 때 자동 실행
 
+## 2차 기능
+
+- **웹 검색·링크 읽기**: Claude 도구 `web_search`(최대 5개 결과, 질문당 3번)와 `read_page`(본문 약 2만 자, 질문당 4개). 설정에 Tavily 키가 있으면 Tavily, 없으면 DuckDuckGo HTML 결과 페이지. 요청은 1차처럼 `curl.exe -K -`, 페이지는 임시 파일로 받아 글자 인코딩(EUC-KR 등)을 맞춰 본문만 뽑는다. 웹 자료를 읽은 질문에서는 명령 실행·파일 쓰기·기억 저장이 항상 확인 카드를 거친다.
+- **할 일·알림**: `add_reminder` / `list_reminders` / `done_reminder` / `remove_reminder`, 문서\companion\todos.json. 시각이 되면 캐릭터 말풍선(했어요 / 10분 뒤) + Windows 알림(`notifications` 권한). 반복은 매일만. 앱이 꺼져 있던 동안 지난 알림은 켤 때 모아서. 우클릭 메뉴 → 할 일 창.
+- **클립보드 도우미**: Alt+Shift+C(또는 우클릭 메뉴) → 복사한 글 미리보기 + 번역·요약·다듬기·설명 버튼, 결과 복사 버튼. 그림이면 설명·글자 뽑기·번역.
+
 ## 시험
 
 가짜 데스크톱 런타임(`test/mock.js`)으로 Playwright + Chrome에서 돌린다.
 
 ```
-node test/run.js
-node test/race.js
-node test/minsize.js
-node test/multich.js
+sh test/all.sh          # 전체
+node test/web.js        # 웹 검색
+node test/reminder.js   # 할 일·알림 (가짜 시계)
+node test/clip.js       # 클립보드
 ```
 
 ## 되돌리기

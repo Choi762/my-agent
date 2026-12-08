@@ -2,10 +2,10 @@
 const { chromium } = require("/opt/node22/lib/node_modules/playwright");
 const path = require("path");
 const fs = require("fs");
-const OUT = "/home/claude/companion-test/shots";
+const OUT = require("path").join(__dirname, "shots");
 fs.mkdirSync(OUT, { recursive: true });
-const PAGE = "file://" + path.resolve("/home/claude/companion/index.html");
-const MOCK = fs.readFileSync("/home/claude/companion-test/mock.js", "utf8");
+const PAGE = "file://" + path.resolve(__dirname, process.env.APP || "../index.html");
+const MOCK = fs.readFileSync(path.join(__dirname, "mock.js"), "utf8");
 
 let failures = 0;
 const check = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!cond) failures++; };
@@ -146,7 +146,7 @@ const check = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if
   check(cardsText.includes("broken.json"), "broken status file reported");
 
   // import client + connect
-  const clientFile = "/home/claude/companion-test/client_secret.json";
+  const clientFile = path.join(__dirname, "client_secret.json");
   fs.writeFileSync(clientFile, JSON.stringify({ installed: { client_id: "123456789012-abc.apps.googleusercontent.com", client_secret: "GOCSPX-x", redirect_uris: ["http://localhost"] } }));
   await page.setInputFiles('#ytScroll input[type=file]', clientFile);
   await page.waitForSelector("text=불러옴");
