@@ -13,6 +13,9 @@
   };
   const dirs = (window.__dirs = new Set([HOME, HOME + "/Documents"]));
   if (window.__presetFiles) for (const [k, v] of Object.entries(window.__presetFiles)) { files.set(k, v); dirs.add(k.replace(/\/[^/]*$/, "")); }
+  // 예전 시험들은 주황 캐릭터 기준 (새 캐릭터 시험은 window.__bird = true)
+  { const SF = HOME + "/Documents/companion/settings.json";
+    if (!window.__bird && !files.has(SF)) { files.set(SF, JSON.stringify({ petChar: "claude" })); dirs.add(HOME + "/Documents/companion"); } }
   try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.__copied = t; }, readText: async () => { throw new Error("NotAllowed"); } } }); } catch {}
   const today = new Date();
   const dk = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -266,7 +269,7 @@
     pty: {},
     os: { platform: async () => "win32", arch: async () => "x64", homedir: async () => HOME, uptime: async () => (window.__uptime || 99999), info: async () => ({}) },
     shell: { openPath: async (p) => L("openPath", p), showItemInFolder: async () => {}, trashItem: async (p) => { L("trash", p); files.delete(norm(p)); } },
-    screen: { getAllDisplays: async () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: window.__workH || 1040 }, scaleFactor: 1 }], getCursorScreenPoint: async () => (window.__cursor || { x: 5, y: 5 }) },
+    screen: { getAllDisplays: async () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: window.__workH || 1040 }, scaleFactor: window.__scale || 1 }], getCursorScreenPoint: async () => (window.__cursor || { x: 5, y: 5 }) },
     globalShortcut: { register: async (a, cb) => { window.__hotkeys[a] = cb; L("hotkey", a); return true; }, unregister: async () => {}, unregisterAll: async () => {} },
     notification: { show: async (o) => { L("notify", o.body); (window.__notes = window.__notes || []).push(o.body); } },
     tray: { set: async (o) => { L("tray", o.title, o.toolTip, o.icon.length); window.__tray = o; return true; }, remove: async () => {} },
