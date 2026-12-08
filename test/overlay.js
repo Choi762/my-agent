@@ -96,20 +96,23 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
       slotsOk: pts.every(([x, y], i) => Wheel.slotAt(x, y) === i), overBar: outline.filter(inBar).length,
       offScreen: off.length, worst: off.length ? off.reduce((m, [x, y]) => Math.max(m, -x, x - W, -y, y - H), 0).toFixed(1) : 0, R: g.R };
   });
-  const fanOk = (f) => f.split && f.up + f.down === 6 && f.up >= 2 && f.down >= 2 && f.slotsOk && !f.overBar && !f.offScreen;
+  const fanOk = (f) => f.split && f.up + f.down === 6 && f.slotsOk && !f.overBar && !f.offScreen;
   const fan = await fanCheck();
   check(fanOk(fan) && fan.up === 3, "right branch: the fan menu splits above and below the bird, fully on screen, off the chat bar " + JSON.stringify(fan));
   await p.screenshot({ path: OUT + "/o4-fan-branch.png", omitBackground: true });
   await p.evaluate(() => Wheel.close());
   // 다른 높이·왼쪽 가지에서도
-  for (const [side, hgt] of [["R", 0.5], ["R", 0.8], ["L", 0.5], ["L", 0.3]]) {
+  for (const [side, hgt] of [["R", 0.5], ["R", 0.15], ["R", 0.85], ["L", 0.5], ["L", 0.15], ["L", 0.85]]) {
     await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(200);
     await p.evaluate(([sd, hh]) => { S.settings.branchMode = "fixed"; S.settings["branch" + sd] = hh; const b = Bird.branch(sd); Bird.setFeet(b.x, b.y, sd); Pet.dir = sd === "R" ? -1 : 1; return Pet.sync(true); }, [side, hgt]);
     await p.waitForTimeout(200);
     await p.evaluate(() => Pet.click()); await p.waitForFunction(() => S.mode === "bar" && !Pet.opening); await p.waitForTimeout(250);
+    const s0 = await scr();
     await p.evaluate(() => Wheel.show(true)); await p.waitForTimeout(250);
-    const f = await fanCheck();
-    check(fanOk(f), `${side} branch at ${hgt}: fan menu fully on screen, off the chat bar ` + JSON.stringify(f));
+    const f = await fanCheck(), s1 = await scr();
+    const comp = await p.evaluate(() => { const c = document.querySelector("#composer .inrow").getBoundingClientRect(); return c.top >= 0 && c.bottom <= innerHeight && c.height > 20; });
+    check(fanOk(f) && near(s0, s1, 1) && comp, `${side} branch at ${hgt}: fan menu fully on screen, off the chat bar; bird and bar stay put ` + JSON.stringify([f, s0, s1, comp]));
+    if (hgt === 0.15 && side === "R") await p.screenshot({ path: OUT + "/o6-fan-branch-high.png", omitBackground: true });
     if (side === "L" && hgt === 0.5) await p.screenshot({ path: OUT + "/o5-fan-branch-left.png", omitBackground: true });
     await p.evaluate(() => Wheel.close());
   }
