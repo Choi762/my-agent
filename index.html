@@ -320,7 +320,7 @@ const PET = { W: 72, H: 78, BW: 250, BH: 150, PW: 440, PH: 640, BARW: 540, BARC:
 const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
-const APP_VER = "v12";
+const APP_VER = "v13";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -900,6 +900,21 @@ function repaint() {
 
 /* ---------------- 원형 메뉴 (채팅 바에서 캐릭터 꾹 누르기) ---------------- */
 // 꾹 누른 채 항목 쪽으로 끌어서 놓으면 바로 실행, 그냥 놓으면 메뉴가 남아서 눌러 고를 수 있다
+/* 화면 확대(앱 창 확대 비율) 보정: 창 위치·크기(DIP)와 페이지 좌표가 어긋나지 않게
+   ZF = 브라우저 확대 비율. 루트에 zoom 1/ZF를 걸어 CSS 1px = 화면 1px로 맞추고,
+   페이지 좌표(clientX, getBoundingClientRect, innerWidth)를 읽을 때만 ZF를 곱한다 */
+let ZF = 1;
+const zx = (v) => v * ZF;
+function updateZoom(scale) {
+  if (scale) updateZoom.scale = scale;
+  const sc = updateZoom.scale || 1;
+  let z = Math.round(((window.devicePixelRatio || 1) / sc) * 100) / 100;
+  if (!(z > 0.3 && z < 4) || Math.abs(z - 1) < 0.03) z = 1;
+  if (z === ZF) return false;
+  Dbg.log("zoom", ZF, "->", z, "dpr", window.devicePixelRatio, "scale", sc);
+  ZF = z; document.documentElement.style.zoom = z === 1 ? "" : String(Math.round((1 / z) * 10000) / 10000);
+  return true;
+}
 const FAN = { r0: 44, R: 160, rim: 26, btn: 19, gap: 52, pad: 170 };
 const WICON = {
   gear: '<circle class="l" cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.6M12 17.9v2.6M3.5 12h2.6M17.9 12h2.6M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/>',
@@ -936,14 +951,14 @@ const Wheel = {
   // 캐릭터 가운데 (창 아래·왼쪽 기준). 창 높이가 바뀌어도 아래 기준이라 그대로다
   hub() {
     const r = $("#petCv").getBoundingClientRect();
-    return { x: r.left + r.width / 2, fromBottom: window.innerHeight - (r.top + r.height / 2), size: Math.max(r.width, r.height) };
+    return { x: zx(r.left + r.width / 2), fromBottom: zx(window.innerHeight - (r.top + r.height / 2)), size: zx(Math.max(r.width, r.height)) };
   },
   needH() { if (!this.open || !this.g) return 0; return Math.ceil(this.g.fromBottom + this.g.R + FAN.rim + 34); },
   show(fromHold) {
     if (S.mode !== "bar") return;
     const w = $("#wheel"), n = (this.items = this.list()).length;
     const h = this.hub(); let [a0, a1] = this.arc();
-    const R = this.radius(n, a0, a1), r0 = Math.max(FAN.r0, h.size * 0.6), Ro = R + FAN.rim, W = window.innerWidth;
+    const R = this.radius(n, a0, a1), r0 = Math.max(FAN.r0, h.size * 0.6), Ro = R + FAN.rim, W = zx(window.innerWidth);
     // 바깥 테두리가 창 왼쪽·오른쪽·아래로 나가면 안쪽으로 조금씩 돌린다
     const fits = (s0, s1) => {
       const st = (s1 - s0) / (n - 1), e0 = s0 - st / 2, e1 = s1 + st / 2;
@@ -970,7 +985,7 @@ const Wheel = {
   // 창(=#wheel) 좌표로 그린다. 높이가 바뀌면 다시 그린다
   render() {
     if (!this.open) return;
-    const w = $("#wheel"), g = this.g, H = this.needH(), W = window.innerWidth;
+    const w = $("#wheel"), g = this.g, H = this.needH(), W = zx(window.innerWidth);
     w.style.height = H + "px"; w.classList.add("on");
     const cx = g.x, cy = H - g.fromBottom, rad = (d) => d * Math.PI / 180;
     const P = (d, r) => [cx + Math.cos(rad(d)) * r, cy - Math.sin(rad(d)) * r];
@@ -995,7 +1010,8 @@ const Wheel = {
   // -1: 캐릭터 위(가운데), -2: 부채꼴 밖
   slotAt(x, y) {
     const g = this.g, b = $("#wheel").getBoundingClientRect(); if (!g || !b.height) return -2;
-    const cx = b.left + g.x, cy = b.bottom - g.fromBottom, dx = x - cx, dy = cy - y, d = Math.hypot(dx, dy);
+    x = zx(x); y = zx(y);
+    const cx = zx(b.left) + g.x, cy = zx(b.bottom) - g.fromBottom, dx = x - cx, dy = cy - y, d = Math.hypot(dx, dy);
     if (d < g.r0) return -1;
     if (d > g.Ro + 18) return -2;
     let a = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -1013,9 +1029,9 @@ const Wheel = {
     lab.textContent = i >= 0 ? this.items[i].label : "";
     if (i >= 0 && this.g) {
       // 고른 칸 바깥쪽에 이름표 (창 밖으로 안 나가게)
-      const g = this.g, H = $("#wheel").offsetHeight, am = (g.a0 + g.step * i) * Math.PI / 180, rr = g.Ro + 16;
-      const x = g.x + Math.cos(am) * rr, y = H - g.fromBottom - Math.sin(am) * rr, hw = lab.offsetWidth / 2 + 4;
-      lab.style.left = Math.min(Math.max(x, hw), window.innerWidth - hw) + "px"; lab.style.top = Math.min(Math.max(y, 14), H - 14) + "px";
+      const g = this.g, H = zx($("#wheel").getBoundingClientRect().height), am = (g.a0 + g.step * i) * Math.PI / 180, rr = g.Ro + 16;
+      const x = g.x + Math.cos(am) * rr, y = H - g.fromBottom - Math.sin(am) * rr, hw = zx(lab.getBoundingClientRect().width) / 2 + 4;
+      lab.style.left = Math.min(Math.max(x, hw), zx(window.innerWidth) - hw) + "px"; lab.style.top = Math.min(Math.max(y, 14), H - 14) + "px";
     }
   },
   move(e) { if (this.open) this.setHover(Math.max(-1, this.slotAt(e.clientX, e.clientY))); },
@@ -1047,8 +1063,12 @@ const Pet = {
     this.bind();
     this.hitLoop();
     window.addEventListener("blur", () => setTimeout(() => this.onBlur(), 150));
+    // 확대 비율이 바뀌면(Ctrl+휠 등) 다시 맞춘다
+    window.addEventListener("resize", () => { if (updateZoom()) { this.lastWin = null; if (S.mode === "pet") this.sync(true); else if (S.mode === "bar") this.fitBar(); } });
     setInterval(() => this.tick(), 50);
     setInterval(() => this.loadArea(false), 60000);
+    // 켠 직후엔 화면 정보가 아직 덜 잡혔을 수 있어서 몇 번 다시 확인한다
+    for (const ms of [2500, 8000, 20000]) setTimeout(() => { if (S.mode === "pet" && !this.drag) this.loadArea(false).then(() => this.sync(true)); }, ms);
     setTimeout(() => this.say(this.greeting()), 1200);
     this.nextTalk = Date.now() + rnd(20, 35) * 60000;
   },
@@ -1058,8 +1078,11 @@ const Pet = {
     const cx = this.x + PET.W / 2;
     const d = (!first && ds.find((d) => cx >= d.workArea.x && cx < d.workArea.x + d.workArea.width))
       || ds.find((d) => d.bounds.x === 0 && d.bounds.y === 0) || ds[0];
+    const prev = this.area ? JSON.stringify(this.area) : "";
     this.area = d ? d.workArea : { x: 0, y: 0, width: window.screen.availWidth || 1280, height: window.screen.availHeight || 720 };
     this.ground = this.area.y + this.area.height - PET.H;
+    if (d && d.scaleFactor && updateZoom(d.scaleFactor) && S.mode === "pet" && !first) this.sync(true);
+    if (JSON.stringify(this.area) !== prev) Dbg.log("area", JSON.stringify(this.area), d ? "display " + JSON.stringify(d.bounds) + " x" + d.scaleFactor : "fallback", "screen " + window.screen.width + "x" + window.screen.height + " avail " + window.screen.availWidth + "x" + window.screen.availHeight + " dpr " + window.devicePixelRatio);
     if (!first) { this.x = Math.min(Math.max(this.x, this.area.x), this.area.x + this.area.width - PET.W); if (this.state !== "held" && this.state !== "fall") this.y = this.ground; }
   },
   set(state, ms) { this.state = state; this.until = Date.now() + ms; },
@@ -1119,14 +1142,28 @@ const Pet = {
     if (S.mode !== "pet") return;
     const r = this.winRect(); this.lastWin = r;
     const cv = $("#petCv");
-    cv.style.left = Math.round(this.x - r.x) + "px"; cv.style.top = Math.round(this.y - r.y) + "px";
+    cv.style.left = Math.round(this.x - r.x) + "px"; cv.style.top = Math.round(this.y - r.y - (this.offY || 0)) + "px";
     $("#bubble").style.setProperty("--tail", Math.round(this.x - r.x + PET.W / 2 - 6) + "px");
     if (this.moving && !force) { this.queued = r; return; }
     this.moving = true;
     try { await S.desktop.window.setBounds(r); } catch {}
     this.moving = false;
     if (force && (await this.learn(r)) && S.mode === "pet") return this.sync(true);
+    if (force) await this.fixOffset(r);
     if (this.queued) { const q = this.queued; this.queued = null; if (q !== this.lastWin) return; this.sync(); }
+  },
+  // 창이 요청한 자리와 다르게 놓였거나(Windows가 옮김) 위에 제목 표시줄이 남아 있으면
+  // 캐릭터 그림을 창 안에서 그만큼 옮겨 발이 작업 표시줄 바로 위에 오게 한다
+  async fixOffset(r) {
+    const b = await S.desktop.window.getBounds().catch(() => null);
+    if (!b || S.mode !== "pet" || r !== this.lastWin) return;
+    const inset = Math.max(0, Math.round(b.height - zx(window.innerHeight)));
+    const off = (b.y + (inset > 0 && inset < 60 ? inset : 0)) - r.y;
+    if (off !== (this.offY || 0)) {
+      Dbg.log("pet offset", off, "req", JSON.stringify(r), "got", JSON.stringify(b), "inner", window.innerWidth + "x" + window.innerHeight);
+      this.offY = Math.abs(off) < 400 ? off : 0;
+      $("#petCv").style.top = Math.round(this.y - r.y - this.offY) + "px";
+    }
   },
   draw() {
     const cv = $("#petCv"), ctx = cv.getContext("2d");
@@ -1219,7 +1256,7 @@ const Pet = {
         const w = real || this.lastWin; if (!w) return;
         const lx = p.x - w.x, ly = p.y - w.y;
         if (lx < 0 || ly < 0 || lx >= w.width || ly >= w.height) { setIgnore(true); return; }
-        const el = document.elementFromPoint(lx, ly);
+        const el = document.elementFromPoint(lx / ZF, ly / ZF);
         const solid = !!(el && el.closest("#petCv, #bubble, .inrow, #attach, #chatScroll.has, .confirm, #toast.on"));
         setIgnore(!solid);
       } catch {} finally { busy = false; }
@@ -1353,7 +1390,7 @@ const Pet = {
     const want = has ? Math.min(msgs.scrollHeight + 22, PET.BARC) : 0;
     sc.style.height = has ? want + "px" : "";
     const m = this.minSize();
-    const H = Math.max(PET.H, m.h, $("#composer").offsetHeight + (has ? want + 6 : 0), Wheel.needH()), pad = this.pad || 0, W = Math.max(PET.BARW, m.w) + pad;
+    const H = Math.max(PET.H, m.h, Math.ceil(zx($("#composer").getBoundingClientRect().height)) + (has ? want + 6 : 0), Wheel.needH()), pad = this.pad || 0, W = Math.max(PET.BARW, m.w) + pad;
     const bx = this.barLeft ? this.x + PET.W + pad - W : this.x - pad;
     const r = { x: Math.round(bx), y: Math.round(this.ground + PET.H - H), width: W, height: H };
     if (this.lastWin && this.lastWin.y === r.y && this.lastWin.height === r.height && this.lastWin.x === r.x && this.lastWin.width === r.width) return;
