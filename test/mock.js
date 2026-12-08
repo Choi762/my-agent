@@ -59,6 +59,7 @@
       }, 700);
       return "";
     }
+    if (/CcVoice/.test(code)) { L("win-h"); window.__winH = (window.__winH || 0) + 1; if (window.__onWinH) setTimeout(window.__onWinH, 30); return "sent 0 claude"; }
     if (/CcKey/.test(code)) {
       L("shot-keys");
       if (window.__shotMode !== "none") setTimeout(() => {
@@ -120,6 +121,10 @@
       },
     };
     if (/READY/.test(script)) setTimeout(() => ev.data.forEach((f) => f("READY\r\n")), 50);
+    if (/System\.Speech/.test(script)) {   // 음성 읽기 프로세스: 글을 기록하고 잠시 뒤 끝남
+      window.__psSpoken = (window.__psSpoken || []).concat(psStrings(script));
+      setTimeout(() => ev.exit.forEach((f) => f(0, null)), window.__psSpeakMs || 200);
+    }
     if (/TcpListener/.test(script)) {
       setTimeout(() => ev.data.forEach((f) => f("LISTENING\r\n")), 50);
       const waitState = setInterval(() => {
@@ -288,6 +293,7 @@
     opts.onText && opts.onText({ text: "Thinking...", delta: "" });
     const say = async (t) => ({ text: await stream(opts, t), truncated: false });
     const tryTool = async (n, i) => { try { return await tool(opts, n).execute(i); } catch (e) { return { error: e.message }; } };
+    if (window.__sampleHook) { const r = await window.__sampleHook(last, { opts, tryTool, say, tool: (n) => tool(opts, n) }); if (r) return r; }
     if (last.includes("[사용자가 복사한 글]")) { const c = last.split("[사용자가 복사한 글]\n")[1].split("\n[복사한 글 끝]")[0]; window.__clipSeen = c; return say("CLIP-RESULT " + c.slice(0, 20)); }
     if (last.includes("날씨")) { const r = await tryTool("web_search", { query: "서울 날씨" }); window.__webRes = r; return say("오늘 서울은 맑아요.\n\n출처:\n- [서울 날씨](https://weather.example.kr/seoul)"); }
     if (last.includes("링크요약")) { const u = (last.match(/https:\/\/\S+/) || [])[0]; const r = await tryTool("read_page", { url: u }); window.__readRes = r; return say("요약: " + (r.title || r.error || "")); }
@@ -312,5 +318,5 @@
   const sample0 = sample;
   const sampleM = async (i, o = {}) => { const r = await sample0(i, o); return { ...r, modelApplied: o.model && !String(o.model).includes("fable") ? o.model : "claude-sonnet-5-5" }; };
   sampleM.limits = sample.limits;
-  window.claude = { use: async (n) => { await new Promise((r) => setTimeout(r, 20)); return n === "desktop" ? (window.__web ? { install: desktop.install } : desktop) : n === "sample" ? sampleM : null; } };
+  window.claude = { use: async (n) => { await new Promise((r) => setTimeout(r, 20)); return n === "desktop" ? (window.__web ? { install: desktop.install } : desktop) : n === "sample" ? sampleM : window.__caps && n in window.__caps ? window.__caps[n] : null; } };
 })();
