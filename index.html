@@ -335,7 +335,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v24";
+const APP_VER = "v25";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -650,6 +650,31 @@ const Bird = {
       cv.style.width = W + "px"; cv.style.height = H + "px";
     }
     const bw = Math.round(W * M.sf), bh = Math.round(H * M.sf);
+    const X = (x) => Math.round((x - ox) * M.sf), Y = (y) => Math.round((y - oy) * M.sf);
+    // 먼저 이번에 그릴 것만 모은다: [그림, 번호, x, y, 뒤집기]
+    const ops = [];
+    let zz = null;
+    // 가지: 앉아 있는 쪽, 날아가는 중이면 출발·도착 쪽
+    const a = P.area, sides = new Set();
+    if (P.perch) sides.add(P.perch);
+    if (P.fl) for (const k of [P.fl.from.kind, P.fl.to.kind]) if (k === "L" || k === "R") sides.add(k);
+    for (const sd of sides) {
+      const b = this.branch(sd);
+      if (sd === "L") ops.push(["branch", 0, X(a.x), Y(b.y), false]);
+      else ops.push(["branch", 0, X(a.x + a.width) - 1, Y(b.y), true]);
+    }
+    if (P.fl && S.mode === "pet") {
+      const f = P.fl.out[Math.min(P.fl.out.length - 1, P.fl.k || 0)];
+      ops.push([f[0], f[1], X(f[2]), Y(f[3]), P.fl.dir < 0]);
+    } else {
+      const ft = this.feet(), [n, i] = this.pose(now);
+      ops.push([n, i, X(ft.x), Y(ft.y), P.dir < 0]);
+      if (P.state === "sleep" && S.mode === "pet") zz = [Math.floor(now / 600) % 3, X(ft.x + 12 * M.z * P.dir), Y(ft.y - 56 * M.z)];
+    }
+    // 지난번과 똑같은 모습이면 다시 그리지 않는다(v25). 새가 가만히 있을 때 1초에 40번씩 화면 전체 캔버스를 다시 그리던 것을 줄임
+    const key = [bw, bh, ox, oy, M.k, M.sf, BIRD_IMG.complete ? 1 : 0, JSON.stringify(ops), zz ? zz.join(",") : ""].join("|");
+    // (그래도 1초에 한 번은 다시 그려, 투명 창이 한 번 못 그려진 경우에도 스스로 회복)
+    if (this.drawn && this.drawnKey === key && cv.width === bw && cv.height === bh && now - (this.drawnT || 0) < 1000) return;
     let fresh = false;
     if (cv.width !== bw) { cv.width = bw; fresh = true; }
     if (cv.height !== bh) { cv.height = bh; fresh = true; }
@@ -657,27 +682,11 @@ const Bird = {
     // 큰 창(날기)에서는 지난번에 그린 자리만 지운다
     if (!fresh && this.drawn && this.drawnAt === ox + "," + oy) for (const [x, y, w, h] of this.drawn) ctx.clearRect(x - 2, y - 2, w + 4, h + 4);
     else if (!fresh) ctx.clearRect(0, 0, bw, bh);
-    this.drawn = []; this.drawnAt = ox + "," + oy;
-    const X = (x) => Math.round((x - ox) * M.sf), Y = (y) => Math.round((y - oy) * M.sf);
-    // 가지: 앉아 있는 쪽, 날아가는 중이면 출발·도착 쪽
-    const a = P.area, sides = new Set();
-    if (P.perch) sides.add(P.perch);
-    if (P.fl) for (const k of [P.fl.from.kind, P.fl.to.kind]) if (k === "L" || k === "R") sides.add(k);
-    for (const sd of sides) {
-      const b = this.branch(sd);
-      if (sd === "L") this.blit(ctx, "branch", 0, X(a.x), Y(b.y), false, M.k);
-      else this.blit(ctx, "branch", 0, X(a.x + a.width) - 1, Y(b.y), true, M.k);
-    }
-    if (P.fl && S.mode === "pet") {
-      const f = P.fl.out[Math.min(P.fl.out.length - 1, P.fl.k || 0)];
-      this.blit(ctx, f[0], f[1], X(f[2]), Y(f[3]), P.fl.dir < 0, M.k);
-      return;
-    }
-    const ft = this.feet(), [n, i] = this.pose(now);
-    this.blit(ctx, n, i, X(ft.x), Y(ft.y), P.dir < 0, M.k);
-    if (P.state === "sleep" && S.mode === "pet") {
+    this.drawn = []; this.drawnAt = ox + "," + oy; this.drawnKey = key; this.drawnT = now;
+    for (const [n, i, x, y, flip] of ops) this.blit(ctx, n, i, x, y, flip, M.k);
+    if (zz) {
       ctx.fillStyle = "#cfd6ff"; ctx.font = "bold " + Math.round(11 * M.sf) + "px sans-serif";
-      const k = Math.floor(now / 600) % 3, zx0 = X(ft.x + 12 * M.z * P.dir), zy0 = Y(ft.y - 56 * M.z);
+      const [k, zx0, zy0] = zz;
       for (let j = 0; j <= k; j++) ctx.fillText("z", zx0 + j * 5 * M.sf, zy0 - j * 5 * M.sf);
       this.drawn.push([zx0 - 2, zy0 - 30 * M.sf, 30 * M.sf, 34 * M.sf]);
     }
@@ -1677,6 +1686,7 @@ const Pet = {
   },
   draw() {
     if (isBird()) return Bird.draw();
+    Bird.drawn = null;   // 주황 캐릭터가 캔버스를 덮었으니 새로 바꾸면 처음부터 다시 그리게
     const cv = $("#petCv"), ctx = cv.getContext("2d");
     ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, cv.width, cv.height);
     const st = this.state, f = Math.floor(this.t / 4) % 2;
@@ -3838,6 +3848,8 @@ function renderVoiceUI() {
 //  - %LOCALAPPDATA%\Claude-Data\claude_*\claude-code-sessions\**\local_*.json : 데스크톱 앱 세션 목록 (제목, 보관 여부)
 //  - ~/.claude/projects/<폴더>/<sessionId>.jsonl : 대화 기록 (최대 수십 MB → 끝부분만, 이후엔 덧붙은 부분만)
 const SES = { POLL: 20000, FAST: 7000, HOURS: 48, MAX: 20, DONE_KEEP_H: 3, WAIT_IDLE: 60, STALE_MIN: 15, KEEP_ENTRIES: 400 };
+const SES_SLIM_KEYS = ["type", "subtype", "level", "content", "timestamp", "cwd", "gitBranch", "isSidechain", "customTitle", "summary", "agentName", "lastPrompt", "isApiErrorMessage", "isMeta", "isCompactSummary", "isVisibleInTranscriptOnly", "_cut", "_tr", "_sr", "_tu"];
+const SES_BRIEF_KEYS = ["command", "file_path", "path", "pattern", "url", "query", "description", "prompt"];
 const SES_ASK_TOOLS = /^(AskUserQuestion|AskFollowupQuestion)$/;
 const SES_PLAN_TOOLS = /^(ExitPlanMode)$/;
 const SES_STATE = {
@@ -4155,11 +4167,36 @@ const Ses = {
       report: typeof j.lastTurnReport === "string" ? j.lastTurnReport : "",
     });
   },
+  // 기록 한 줄에서 analyze·promptText·toolBrief가 보는 칸만 남긴다(v25). 도구 결과 원문·toolUseResult·사용량 등은 버려
+  // 세션마다 400줄씩 들고 있어도 메모리를 적게 쓴다. 글(요청·답·제목)은 자르지 않는다("…(N자 생략)" 수가 그대로 맞게).
+  slim(e) {
+    if (!e || typeof e !== "object") return e;
+    const o = {};
+    for (const k of SES_SLIM_KEYS) if (e[k] !== undefined) o[k] = e[k];
+    const m = e.message;
+    if (m && typeof m === "object") {
+      const c = m.content;
+      o.message = { stop_reason: m.stop_reason, content: Array.isArray(c) ? c.map((b) => {
+        if (!b || typeof b !== "object") return b;
+        if (b.type === "tool_result") return { type: b.type, tool_use_id: b.tool_use_id };
+        if (b.type === "text") return { type: b.type, text: b.text };
+        if (b.type === "tool_use") {
+          const i = b.input || {}, input = {};
+          const pk = SES_BRIEF_KEYS.find((k) => i[k]);   // toolBrief는 맨 앞에 있는 값 하나만 80자로 줄여 씀
+          if (pk) input[pk] = typeof i[pk] === "string" && i[pk].length > 2000 ? i[pk].slice(0, 2000) : i[pk];
+          if (b.name === "TodoWrite" && Array.isArray(i.todos)) input.todos = i.todos;
+          return { type: b.type, id: b.id, name: b.name, input };
+        }
+        return { type: b.type };
+      }) : c };
+    }
+    return o;
+  },
   ingest(f, used, reset, b64) {
     let r = this.files.get(f.path);
     const sid = f.path.replace(/^.*[\\/]/, "").replace(/\.jsonl$/i, "");
     if (!r || reset) r = { path: f.path, sid, entries: [] };
-    const ents = this.lines(this.dec(b64));
+    const ents = this.lines(this.dec(b64)).map((e) => this.slim(e));
     r.entries = reset ? ents : r.entries.concat(ents);
     if (r.entries.length > SES.KEEP_ENTRIES) r.entries = r.entries.slice(-SES.KEEP_ENTRIES);
     r.size = f.size; r.mtime = f.mtime; r.used = used || f.size;
