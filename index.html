@@ -335,7 +335,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v20";
+const APP_VER = "v21";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -1380,11 +1380,27 @@ const Wheel = {
       }
     }
     const step = (a1 - a0) / (n - 1);
-    this.g = { x: h.x, fromBottom: h.fromBottom, R, r0, Ro, a0, a1, step, n };
+    this.g = { x: h.x, fromBottom: h.fromBottom, R, r0, Ro, a0, a1, step, n, angs: this.items.map((_, i) => a0 + step * i), steps: this.items.map(() => step), groups: [[0, n - 1]] };
+    // 화면 끝 가지 위(화면 전체 창): 옆은 채팅 바라서 메뉴를 새 위·아래로 반씩 나눈다
+    if (overlayOn() && (Pet.perch === "L" || Pet.perch === "R") && h.fromBottom > 110 + FAN.rim + 8) this.split(h, r0);
     this.open = true; this.hover = -1; this.fromHold = !!fromHold;
     Pet.lastWin = null; Pet.fitBar();
     this.render();
     Dbg.log("fan open", fromHold ? "hold" : "", JSON.stringify([Math.round(h.x), Math.round(h.fromBottom), a0, a1, R]));
+  },
+  // 위 반(0..k-1)은 새 위, 나머지는 새 아래. 화면 끝 쪽으로 나가지 않을 만큼만 세우고 바 쪽으로 너무 눕지 않게 60도씩
+  split(h, r0) {
+    const n = this.items.length, k = Math.ceil(n / 2), SPAN = 60, g = this.g;
+    const R = Math.max(110, Math.ceil((FAN.gap * (Math.max(k, n - k) - 1)) / (SPAN * Math.PI / 180))), Ro = R + FAN.rim;
+    const right = Pet.perch === "R", W = zx(window.innerWidth), room = right ? W - h.x : h.x;
+    const amin = Math.min(85, Math.max(60, Math.acos(Math.min(1, Math.max(-1, (room - 4) / Ro))) * 180 / Math.PI));
+    // 오른쪽 끝: 위 = amin→amin+60 (끝 쪽에서 안쪽으로), 아래 = -amin→-(amin+60). 왼쪽 끝은 좌우 뒤집기
+    const side = (a) => (right ? a : 180 - a), up = [], dn = [];
+    for (let i = 0; i < k; i++) up.push(side(amin + (k > 1 ? (SPAN * i) / (k - 1) : SPAN / 2)));
+    for (let i = 0; i < n - k; i++) dn.push(side(-(amin + (n - k > 1 ? (SPAN * i) / (n - k - 1) : SPAN / 2))));
+    const st = (arr) => (arr.length > 1 ? arr[1] - arr[0] : right ? SPAN : -SPAN);
+    Object.assign(g, { R, Ro, r0, angs: [...up, ...dn], steps: [...up.map(() => st(up)), ...dn.map(() => st(dn))], groups: [[0, k - 1], [k, n - 1]], split: true });
+    g.step = Math.max(Math.abs(st(up)), Math.abs(st(dn)));
   },
   // 창(=#wheel) 좌표로 그린다. 높이가 바뀌면 다시 그린다
   render() {
@@ -1394,16 +1410,19 @@ const Wheel = {
     const cx = g.x, cy = H - g.fromBottom, rad = (d) => d * Math.PI / 180;
     const P = (d, r) => [cx + Math.cos(rad(d)) * r, cy - Math.sin(rad(d)) * r];
     const f = (pt) => pt.map((v) => v.toFixed(1)).join(" ");
-    const sweep = g.a1 < g.a0 ? 1 : 0;  // 화면 좌표(y 아래)에서 각도가 줄면 시계 방향
-    const sector = (b0, b1, ri, ro) => `M ${f(P(b0, ro))} A ${ro} ${ro} 0 0 ${sweep} ${f(P(b1, ro))} L ${f(P(b1, ri))} A ${ri} ${ri} 0 0 ${1 - sweep} ${f(P(b0, ri))} Z`;
+    // 화면 좌표(y 아래)에서 각도가 줄면 시계 방향
+    const sector = (b0, b1, ri, ro) => { const sweep = b1 < b0 ? 1 : 0; return `M ${f(P(b0, ro))} A ${ro} ${ro} 0 0 ${sweep} ${f(P(b1, ro))} L ${f(P(b1, ri))} A ${ri} ${ri} 0 0 ${1 - sweep} ${f(P(b0, ri))} Z`; };
     let svg = `<svg viewBox="0 0 ${W} ${H}"><g class="fan" style="transform-origin:${cx.toFixed(1)}px ${cy.toFixed(1)}px">`;
     this.items.forEach((it, i) => {
-      const am = g.a0 + g.step * i, b0 = am - g.step / 2, b1 = am + g.step / 2;
+      const am = g.angs[i], b0 = am - g.steps[i] / 2, b1 = am + g.steps[i] / 2;
       svg += `<path class="seg" data-i="${i}" d="${sector(b0, b1, g.r0, g.Ro)}"/>`;
     });
-    svg += `<path class="edge" d="M ${f(P(g.a0 - g.step / 2, g.Ro))} A ${g.Ro} ${g.Ro} 0 0 ${sweep} ${f(P(g.a1 + g.step / 2, g.Ro))}"/>`;
+    for (const [i0, i1] of g.groups) {
+      const e0 = g.angs[i0] - g.steps[i0] / 2, e1 = g.angs[i1] + g.steps[i1] / 2;
+      svg += `<path class="edge" d="M ${f(P(e0, g.Ro))} A ${g.Ro} ${g.Ro} 0 0 ${e1 < e0 ? 1 : 0} ${f(P(e1, g.Ro))}"/>`;
+    }
     this.items.forEach((it, i) => {
-      const [x, y] = P(g.a0 + g.step * i, g.R - 6);
+      const [x, y] = P(g.angs[i], g.R - 6);
       svg += `<g class="ico${it.on ? " onx" : ""}" data-i="${i}" transform="translate(${(x - 12).toFixed(1)} ${(y - 12).toFixed(1)})"><circle class="ib" cx="12" cy="12" r="${FAN.btn}"/>${WICON[it.icon]}</g>`;
     });
     svg += `</g></svg>`;
@@ -1421,7 +1440,7 @@ const Wheel = {
     let a = Math.atan2(dy, dx) * 180 / Math.PI;
     let best = -2, bd = 1e9;
     for (let i = 0; i < g.n; i++) {
-      const am = g.a0 + g.step * i; let da = Math.abs(((a - am) % 360 + 540) % 360 - 180);
+      const am = g.angs[i]; let da = Math.abs(((a - am) % 360 + 540) % 360 - 180);
       if (da < bd) { bd = da; best = i; }
     }
     return bd <= Math.abs(g.step) / 2 + 6 ? best : -2;
@@ -1433,7 +1452,7 @@ const Wheel = {
     lab.textContent = i >= 0 ? this.items[i].label : "";
     if (i >= 0 && this.g) {
       // 고른 칸 바깥쪽에 이름표 (창 밖으로 안 나가게)
-      const g = this.g, H = zx($("#wheel").getBoundingClientRect().height), am = (g.a0 + g.step * i) * Math.PI / 180, rr = g.Ro + 16;
+      const g = this.g, H = zx($("#wheel").getBoundingClientRect().height), am = g.angs[i] * Math.PI / 180, rr = g.Ro + 16;
       const x = g.x + Math.cos(am) * rr, y = H - g.fromBottom - Math.sin(am) * rr, hw = zx(lab.getBoundingClientRect().width) / 2 + 4;
       lab.style.left = Math.min(Math.max(x, hw), zx(window.innerWidth) - hw) + "px"; lab.style.top = Math.min(Math.max(y, 14), H - 14) + "px";
     }

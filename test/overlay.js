@@ -76,6 +76,19 @@ const check = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail
   check(near(h0, h1, 1), "high right branch: bird stays in place when the bar opens " + JSON.stringify([h0, h1]));
   check(lay2.comp.r <= lay2.pet.l + 2 && lay2.comp.r > lay2.pet.l - 30 && Math.abs(lay2.comp.b - lay2.pet.b) < 12, "high right branch: bar on the bird's left at its height " + JSON.stringify(lay2));
   await p.screenshot({ path: OUT + "/o3-bar-high.png", omitBackground: true });
+  // 가지 위에서 부채꼴 메뉴: 새 위·아래로 반씩, 바(입력칸)를 가리지 않음, 칸마다 제대로 골라짐
+  await p.evaluate(() => Wheel.show(true)); await p.waitForTimeout(300);
+  const fan = await p.evaluate(() => {
+    const g = Wheel.g, c = document.querySelector("#composer .inrow").getBoundingClientRect(), H = innerHeight;
+    const pts = g.angs.map((a) => [g.x + Math.cos(a * Math.PI / 180) * (g.R - 6), H - g.fromBottom - Math.sin(a * Math.PI / 180) * (g.R - 6)]);
+    const hub = H - g.fromBottom;
+    return { split: !!g.split, up: pts.filter(([, y]) => y < hub).length, down: pts.filter(([, y]) => y > hub).length,
+      slotsOk: pts.every(([x, y], i) => Wheel.slotAt(x, y) === i), overBar: pts.some(([x, y]) => x > c.left && x < c.right && y > c.top - 19 && y < c.bottom + 19),
+      onScreen: pts.every(([x]) => x > 0 && x < innerWidth) };
+  });
+  check(fan.split && fan.up === 3 && fan.down === 3 && fan.slotsOk && !fan.overBar && fan.onScreen, "on a branch the fan menu splits above and below the bird, off the chat bar " + JSON.stringify(fan));
+  await p.screenshot({ path: OUT + "/o4-fan-branch.png", omitBackground: true });
+  await p.evaluate(() => Wheel.close());
   await p.evaluate(() => closeUI()); await p.waitForFunction(() => S.mode === "pet"); await p.waitForTimeout(300);
   check((await p.evaluate(() => window.__moves.length)) === 0, "the window never moved in the whole run");
   // 예전 방식으로 바꾸면 작은 창
