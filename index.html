@@ -335,7 +335,7 @@ const HOTKEY_MAIN = "Alt+Shift+S";
 const HOTKEY_SCREEN = "Alt+Shift+D";
 const HOTKEY_CLIP = "Alt+Shift+C";
 const HOTKEY_VOICE = "Alt+Shift+V";
-const APP_VER = "v22";
+const APP_VER = "v23";
 const MODELS = [["", "자동 (위 등급대로)"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-fable-5-2", "Claude Fable 5.2"]];
 const modelName = (id) => { const m = MODELS.find(([v]) => v && v === id); return m ? m[1] : id; };
 const YT_SCOPES = [
@@ -1393,39 +1393,55 @@ const Wheel = {
   split(h, r0) {
     const n = this.items.length, g = this.g, right = Pet.perch === "R", W = zx(window.innerWidth), Hs = zx(window.innerHeight), M = 6;
     const room = (right ? W - h.x : h.x) - 4, upRoom = Hs - h.fromBottom - 4, dnRoom = h.fromBottom - 4;
-    // 입력칸 모서리 쪽 한계 각도 (그 각도보다 바 쪽으로 가면 입력칸에 닿는다)
-    let limUp = 150, limDn = 150;
+    // 입력칸(새 가운데 기준: 바 쪽으로 dx부터, 위로 top·아래로 bot까지)
+    let box = null;
     const c = document.querySelector("#composer .inrow"), cr = c && c.getBoundingClientRect();
     if (cr && cr.width) {
-      const hy = Hs - h.fromBottom, near = zx(right ? cr.right : cr.left), dx = Math.max(1, right ? h.x - near : near - h.x);
-      const top = hy - zx(cr.top) + M, bot = zx(cr.bottom) - hy + M;   // 새 가운데에서 입력칸 위·아래까지(위쪽 +)
-      limUp = 180 - Math.atan2(top, dx) * 180 / Math.PI;               // 위 묶음은 이 각도까지
-      limDn = 180 - Math.atan2(bot, dx) * 180 / Math.PI;               // 아래 묶음은 -이 각도까지
+      const hy = Hs - h.fromBottom, near = zx(right ? cr.right : cr.left);
+      box = { dx: Math.max(1, right ? h.x - near : near - h.x), top: hy - zx(cr.top) + M, bot: zx(cr.bottom) - hy + M };
     }
-    const deg = 180 / Math.PI;
-    const fit = (k, R) => {
-      const Ro = R + FAN.rim;
-      // 화면 끝 쪽 칸 경계: 바깥 테두리가 끝을 넘지 않는 각도
-      const b0 = Math.acos(Math.min(1, Math.max(-1, room / Ro))) * deg;  // 아이콘은 칸 안쪽이라 테두리만 보면 된다
+    const deg = 180 / Math.PI, far = (right ? h.x : W - h.x) - 4;
+    // 칸 안쪽 ri~바깥 Ro, 수평에서 t도 기운 칸 경계가 입력칸(높이 v)에 닿지 않는 가장 작은 t → 각도 한계 180-t
+    const lim = (v, ri, Ro) => {
+      if (!box) return 150;
+      for (let t = 0; t < 90; t += 0.5) {
+        const sn = Math.sin(t / deg), cs = Math.cos(t / deg);
+        if (ri * sn >= v || box.dx * sn >= v * cs || box.dx >= Ro * cs) return 180 - t;
+      }
+      return 90;
+    };
+    // ring: 칸을 새에서 떨어뜨린 고리 모양(가운데가 비어 입력칸 아래·위로 더 눕힐 수 있다)
+    const fit = (k, R, ring) => {
+      const Ro = R + FAN.rim, ri = ring ? Math.max(r0, R - FAN.btn - 16) : r0;
+      if (Ro > far) return null;
+      // 화면 끝 쪽 칸 경계: 바깥 테두리가 끝을 넘지 않는 각도 (아이콘은 칸 안쪽이라 테두리만 보면 된다)
+      const b0 = Math.acos(Math.min(1, Math.max(-1, room / Ro))) * deg;
       const out = [];
-      for (const [m, lim, vr] of [[k, limUp, upRoom], [n - k, limDn, dnRoom]]) {
+      for (const [m, v, vr] of [[k, box && box.top, upRoom], [n - k, box && box.bot, dnRoom]]) {
         if (!m) { out.push(null); continue; }
-        if (vr < Ro) return null;                                       // 위·아래 화면 밖
-        const step = Math.min(30, (lim - b0) / m);
-        if (step * R / deg < FAN.gap) return null;                      // 버튼이 너무 붙음
+        const step = Math.min(30, (lim(v, ri, Ro) - b0) / m), hi = b0 + step * m;
+        if (step * R / deg < (m > 1 ? FAN.gap : 2 * FAN.btn + 6)) return null;   // 버튼이 너무 붙음 / 칸이 너무 좁음
+        const ext = b0 <= 90 && hi >= 90 ? Ro : Ro * Math.max(Math.sin(b0 / deg), Math.sin(hi / deg));
+        if (ext > vr) return null;                                                // 위·아래 화면 밖
         out.push({ b0, step, m });
       }
-      return { R, Ro, out };
+      return { R, Ro, ri, out };
     };
+    // 반반이 먼저, 새가 너무 높거나 낮아서 안 되면 한쪽에 더 많이(끝내 한쪽에 전부). 같은 나눔에선 부채꼴 먼저, 안 되면 고리
     let best = null;
-    const ks = [Math.ceil(n / 2), Math.floor(n / 2), Math.ceil(n / 2) + 1, Math.floor(n / 2) - 1].filter((k, i, a) => k >= 1 && k < n && a.indexOf(k) === i);
-    for (const k of ks) { for (let R = 96; R <= 220 && !best; R += 2) { const f = fit(k, R); if (f) best = { k, ...f }; } if (best) break; }
+    const ks = []; for (let d = 0; d <= n; d++) for (const k of [Math.ceil(n / 2) - d, Math.floor(n / 2) + d]) if (k >= 0 && k <= n && !ks.includes(k)) ks.push(k);
+    const Rmin = Math.max(90, Math.ceil(r0 + FAN.btn + 12));
+    for (const k of ks) {
+      const got = [false, true].map((ring) => { for (let R = Rmin; R <= 320; R += 2) { const f = fit(k, R, ring); if (f) return { k, ...f }; } return null; });
+      best = got[0] && (!got[1] || got[0].R <= got[1].R * 1.15) ? got[0] : got[1];
+      if (best) break;
+    }
     if (!best) return false;
-    const { k, R, Ro } = best, side = (a) => (right ? a : 180 - a), up = [], dn = [];
+    const { k, R, Ro, ri } = best, side = (a) => (right ? a : 180 - a), up = [], dn = [];
     const lay = (o, sign, arr) => { if (!o) return; for (let i = 0; i < o.m; i++) arr.push(side(sign * (o.b0 + o.step * (i + 0.5)))); };
     lay(best.out[0], 1, up); lay(best.out[1], -1, dn);
     const stOf = (o, sign) => (o ? (right ? sign : -sign) * o.step : 0);
-    Object.assign(g, { R, Ro, r0, angs: [...up, ...dn], steps: [...up.map(() => stOf(best.out[0], 1)), ...dn.map(() => stOf(best.out[1], -1))],
+    Object.assign(g, { R, Ro, r0: ri, angs: [...up, ...dn], steps: [...up.map(() => stOf(best.out[0], 1)), ...dn.map(() => stOf(best.out[1], -1))],
       groups: [up.length ? [0, k - 1] : null, dn.length ? [k, n - 1] : null].filter(Boolean), split: true });
     g.step = Math.max(...g.steps.map(Math.abs));
     return true;
@@ -1921,8 +1937,14 @@ const Pet = {
     const r = { x: Math.round(bx), y: y + lift, width: W, height: H }, st = document.documentElement.style;
     // 화면 전체 창이면 창은 그대로 두고 바(#app)·새 자리를 창 안에서 바 자리에 맞춘다
     const f = overlayOn() ? this.winRect() : r;
-    st.setProperty("--bt", Math.max(0, r.y - f.y) + "px"); st.setProperty("--bl", Math.max(0, r.x - f.x) + "px");
-    st.setProperty("--br", Math.max(0, f.x + f.width - (r.x + r.width)) + "px"); st.setProperty("--bb", Math.max(0, f.y + f.height - (r.y + r.height)) + lift + "px");
+    st.setProperty("--bl", Math.max(0, r.x - f.x) + "px"); st.setProperty("--br", Math.max(0, f.x + f.width - (r.x + r.width)) + "px");
+    if (overlayOn()) {
+      // 바 바닥 = 새 바닥 그대로. 바(부채꼴 메뉴 포함)가 화면보다 높아도 새를 밀어 올리지 않는다
+      const bot = Math.round(this.y + PET.H), tp = Math.max(f.y, bot - H);
+      st.setProperty("--bt", Math.max(0, tp - f.y) + "px"); st.setProperty("--bb", Math.max(0, f.y + f.height - bot) + "px");
+    } else {
+      st.setProperty("--bt", Math.max(0, r.y - f.y) + "px"); st.setProperty("--bb", Math.max(0, f.y + f.height - (r.y + r.height)) + lift + "px");
+    }
     return f;
   },
   async toPanel(view) {
